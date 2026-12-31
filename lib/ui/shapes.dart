@@ -93,20 +93,20 @@ class CookieBorder extends OutlinedBorder {
   int get hashCode => Object.hash(sides, depth, sharpness, rotation, side);
 }
 
-/// Shape tokens.
+/// Shape tokens tuned to calm Apple geometry (circles, capsules, continuous rounded corners).
 abstract final class Shapes {
   static RoundedRectangleBorder r(double radius) => RoundedRectangleBorder(borderRadius: BorderRadius.circular(radius));
 
-  static final group = r(28);
-  static final tile = r(24);
-  static final hero = r(32);
-  static final sheetGroup = r(26);
-  static final row = r(20);
-  static final pill = r(18);
-  static final chip = r(15);
-  static final cta = r(28);
+  static final group = r(20);
+  static final tile = r(16);
+  static final hero = r(24);
+  static final sheetGroup = r(16);
+  static final row = r(12);
+  static final pill = const StadiumBorder();
+  static final chip = r(12);
+  static final cta = r(14);
   static const circle = CircleBorder();
-  static const sheet = RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(32)));
+  static const sheet = RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28)));
 }
 
 /// A filled shape with centred content, the building block of badges and hero art.

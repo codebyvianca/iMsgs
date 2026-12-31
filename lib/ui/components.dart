@@ -1,4 +1,4 @@
-import 'dart:math' as math;
+import 'dart:ui' show ImageFilter;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -175,19 +175,71 @@ class BackTitleBar extends StatelessWidget {
   );
 }
 
-/// Section heading inside a list: headlineSmallEmphasized in primary.
+/// Floating circular glass icon button for top chrome (matches the bottom dock's Liquid Glass).
+class GlassRoundButton extends StatelessWidget {
+  const GlassRoundButton({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.onTap,
+    this.size = 44,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback? onTap;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = context.isAppDark;
+    final tint = dark ? const Color(0xFF1F1F22).withValues(alpha: .56) : Colors.white.withValues(alpha: .64);
+    final fg = dark ? Colors.white : context.colors.onSurface;
+    return Tooltip(
+      message: label,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+        child: Center(
+          child: LuminousElastic.small(
+            onTap: onTap,
+            semanticLabel: label,
+            child: Glass(
+              shape: Shapes.circle,
+              tint: tint,
+              borderAlpha: .94,
+              shadowElevation: 10,
+              child: SizedBox.square(
+                dimension: size,
+                child: Icon(icon, color: fg, size: (size * .48).clamp(18, 22)),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Section heading inside a list: calm Apple section caption.
 class SectionHeading extends StatelessWidget {
   const SectionHeading(this.text, {super.key});
   final String text;
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(8, 18, 8, 10),
-    child: Text(text, style: context.type.headlineSmallEmphasized.copyWith(color: context.colors.primary)),
+    padding: const EdgeInsets.fromLTRB(4, 18, 4, 8),
+    child: Text(
+      text.toUpperCase(),
+      style: context.type.labelMediumEmphasized.copyWith(
+        color: context.colors.onSurfaceVariant,
+        letterSpacing: 0.6,
+      ),
+    ),
   );
 }
 
-/// Fades content out under the status bar so scrolled text never collides with the clock.
+/// Soft frosted status-bar strip inspired by `safari-for-android`'s `TopBlur.kt`: blurs content
+/// scrolling under the clock and fades smoothly into the canvas with no hard divider line.
 class StatusBarFade extends StatelessWidget {
   const StatusBarFade({super.key});
 
@@ -195,15 +247,43 @@ class StatusBarFade extends StatelessWidget {
   Widget build(BuildContext context) {
     final top = MediaQuery.paddingOf(context).top;
     final bg = context.colors.surface;
+    final height = top + 16;
+    if (MediaQuery.highContrastOf(context)) {
+      return IgnorePointer(
+        child: Container(
+          height: height,
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [bg, bg.withValues(alpha: 0)],
+            ),
+          ),
+        ),
+      );
+    }
     return IgnorePointer(
-      child: Container(
-        height: top + 12,
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [bg, bg.withValues(alpha: .92), bg.withValues(alpha: 0)],
-            stops: const [0, .7, 1],
+      child: ShaderMask(
+        blendMode: BlendMode.dstIn,
+        shaderCallback: (rect) => const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Colors.black, Colors.black, Colors.transparent],
+          stops: [0.0, 0.62, 1.0],
+        ).createShader(rect),
+        child: ClipRect(
+          child: BackdropFilter(
+            filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
+            child: Container(
+              height: height,
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [bg.withValues(alpha: .82), bg.withValues(alpha: .46)],
+                ),
+              ),
+            ),
           ),
         ),
       ),
@@ -562,14 +642,15 @@ class SettingsNavigateRow extends StatelessWidget {
       SettingIcon(icon, tint: iconTint),
       const SizedBox(width: 14),
       _RowText(title, subtitle),
+      const SizedBox(width: 12),
       if (trailing != null)
         Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-          decoration: ShapeDecoration(shape: Shapes.pill, color: context.colors.primaryContainer),
-          child: Text(trailing!, style: context.text.labelLarge?.copyWith(color: context.colors.onPrimaryContainer)),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+          decoration: ShapeDecoration(shape: Shapes.pill, color: context.colors.surfaceContainerHigh),
+          child: Text(trailing!, style: context.text.labelLarge?.copyWith(color: context.colors.onSurface)),
         )
       else
-        Icon(Icons.chevron_right_rounded, color: context.colors.onSurfaceVariant),
+        Icon(Icons.chevron_right_rounded, color: context.colors.onSurfaceVariant.withValues(alpha: .7)),
     ],
   );
 }
@@ -642,15 +723,15 @@ class SheetActionRow extends StatelessWidget {
   }
 }
 
-/// Hairline between rows, inset to the text column (76dp).
+/// Crisp 0.5dp Apple hairline between rows, inset to the text column (76dp).
 class SettingsDivider extends StatelessWidget {
   const SettingsDivider({super.key});
 
   @override
   Widget build(BuildContext context) => Container(
-    margin: const EdgeInsets.only(left: 76, right: 20),
-    height: 1,
-    color: context.colors.outlineVariant.withValues(alpha: .45),
+    margin: const EdgeInsets.only(left: 76, right: 0),
+    height: 0.5,
+    color: context.colors.outlineVariant.withValues(alpha: .65),
   );
 }
 
@@ -711,12 +792,10 @@ Future<bool> showConfirmDialog(
     builder: (ctx) {
       final c = ctx.colors;
       return AlertDialog(
-        // The dialog's icon slot stretches its child to the full width; centre the badge so it
-        // keeps its 56dp cookie shape.
         icon: Center(
           child: ShapeBox(
             size: 56,
-            shape: CookieBorder.cookie9,
+            shape: Shapes.circle,
             color: destructive ? c.errorContainer : c.primaryContainer,
             child: Icon(icon, color: destructive ? c.onErrorContainer : c.onPrimaryContainer),
           ),
@@ -778,18 +857,22 @@ class _DialogPill extends StatelessWidget {
   );
 }
 
-/// "Colour theme" row: Wallpaper + palette swatches (56dp circles, check when selected).
+/// "Colour theme" row: Apple neutral + Wallpaper + palette swatches (clean circular dots).
 class PalettePickerRow extends StatelessWidget {
   const PalettePickerRow({
     super.key,
+    required this.appleTheme,
     required this.dynamicColor,
     required this.selected,
+    required this.onApple,
     required this.onDynamic,
     required this.onSelect,
   });
 
+  final bool appleTheme;
   final bool dynamicColor;
   final Palette selected;
+  final VoidCallback onApple;
   final VoidCallback onDynamic;
   final ValueChanged<Palette> onSelect;
 
@@ -818,12 +901,13 @@ class PalettePickerRow extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 76),
             child: Row(
               children: [
-                if (wallpaper != null) _Swatch('Wallpaper', wallpaper.primary, dynamicColor, onDynamic),
+                _Swatch('Default', appleNeutralScheme(dark).primary, appleTheme, onApple),
+                if (wallpaper != null) _Swatch('Wallpaper', wallpaper.primary, !appleTheme && dynamicColor, onDynamic),
                 for (final p in Palette.values)
                   _Swatch(
                     p.displayName,
                     p.scheme(dark).primary,
-                    !(dynamicColor && wallpaper != null) && p == selected,
+                    !appleTheme && !(dynamicColor && wallpaper != null) && p == selected,
                     () => onSelect(p),
                   ),
               ],
@@ -848,7 +932,7 @@ class _Swatch extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(right: 12),
       child: SizedBox(
-        width: 68,
+        width: 64,
         child: Column(
           children: [
             LuminousElastic.small(
@@ -856,10 +940,17 @@ class _Swatch extends StatelessWidget {
               semanticLabel: '$name theme${selected ? ', selected' : ''}',
               child: AnimatedContainer(
                 duration: Motion.colour,
-                width: 56,
-                height: 56,
-                decoration: ShapeDecoration(color: color, shape: selected ? CookieBorder.cookie9 : Shapes.circle),
-                child: selected ? SpringIn(child: Icon(Icons.check_rounded, color: onColor, size: 24)) : null,
+                width: 48,
+                height: 48,
+                decoration: ShapeDecoration(
+                  color: color,
+                  shape: CircleBorder(
+                    side: selected
+                        ? BorderSide(color: context.colors.onSurface, width: 2)
+                        : BorderSide(color: context.colors.outlineVariant.withValues(alpha: .4), width: 0.75),
+                  ),
+                ),
+                child: selected ? Icon(Icons.check_rounded, color: onColor, size: 22) : null,
               ),
             ),
             const SizedBox(height: 6),
@@ -953,10 +1044,10 @@ class EmptyStateCard extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         ShapeBox(
-          size: 72,
-          shape: CookieBorder.cookie12,
-          color: context.colors.primaryContainer,
-          child: Icon(icon, size: 32, color: context.colors.onPrimaryContainer),
+          size: 64,
+          shape: Shapes.circle,
+          color: context.colors.surfaceContainerHigh,
+          child: Icon(icon, size: 28, color: context.colors.onSurfaceVariant),
         ),
         const SizedBox(height: 16),
         Text(
@@ -977,76 +1068,42 @@ class EmptyStateCard extends StatelessWidget {
 // Feedback
 // ─────────────────────────────────────────────────────────────────────────────────────────────
 
-/// Expressive loading indicator: a rotating cookie whose scallops breathe in and out. Never a plain
-/// circular spinner.
-class ExpressiveLoadingIndicator extends StatefulWidget {
+/// Calm circular loading indicator. Renders statically when the platform disables animations.
+class ExpressiveLoadingIndicator extends StatelessWidget {
   const ExpressiveLoadingIndicator({super.key, this.size = 48, this.color, this.contained = false});
 
   final double size;
   final Color? color;
 
-  /// Draws it on a primaryContainer circle.
+  /// Draws it on a subtle circular container.
   final bool contained;
 
   @override
-  State<ExpressiveLoadingIndicator> createState() => _ExpressiveLoadingIndicatorState();
-}
-
-class _ExpressiveLoadingIndicatorState extends State<ExpressiveLoadingIndicator> with SingleTickerProviderStateMixin {
-  late final _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 1400));
-  bool _reduced = false;
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _reduced = Motion.reduced(context);
-    if (_reduced) {
-      _c.stop();
-    } else if (!_c.isAnimating) {
-      _c.repeat();
-    }
-  }
-
-  @override
-  void dispose() {
-    _c.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
-    final color = widget.color ?? (widget.contained ? context.colors.onPrimaryContainer : context.colors.primary);
-    final inner = widget.contained ? widget.size * .62 : widget.size;
-    final indicator = _reduced
-        ? ShapeBox(size: inner, shape: CookieBorder.cookie9, color: color)
-        : AnimatedBuilder(
-            animation: _c,
-            builder: (context, _) {
-              final t = _c.value;
-              // Scallops flatten to a circle at t = 0 and .5, which is where the side count swaps, so
-              // the morph has no visible pop.
-              final wave = (1 - math.cos(t * 4 * math.pi)) / 2;
-              final sides = t < .5 ? 7 : 9;
-              final depth = .04 + .14 * wave;
-              return Transform.rotate(
-                angle: Curves.easeInOutCubic.transform(t) * 2 * math.pi,
-                child: Transform.scale(
-                  scale: .86 + .14 * wave,
-                  child: ShapeBox(
-                    size: inner,
-                    shape: CookieBorder(sides: sides, depth: depth, sharpness: 1 + wave * .6),
-                    color: color,
-                  ),
-                ),
-              );
-            },
-          );
+    final reduced = Motion.reduced(context);
+    final fg = color ?? (contained ? context.colors.onSurfaceVariant : context.colors.primary);
+    final spinnerSize = contained ? size * .48 : (size * .72).clamp(18.0, 32.0);
+    final indicator = SizedBox.square(
+      dimension: spinnerSize,
+      child: CircularProgressIndicator(
+        value: reduced ? 0.72 : null,
+        strokeWidth: 2.5,
+        strokeCap: StrokeCap.round,
+        color: fg,
+        backgroundColor: fg.withValues(alpha: .16),
+      ),
+    );
     return Semantics(
       label: 'Loading',
-      child: widget.contained
-          ? ShapeBox(size: widget.size, shape: Shapes.circle, color: context.colors.primaryContainer, child: indicator)
+      child: contained
+          ? ShapeBox(
+              size: size,
+              shape: Shapes.circle,
+              color: context.colors.surfaceContainerHigh,
+              child: indicator,
+            )
           : SizedBox.square(
-              dimension: widget.size,
+              dimension: size,
               child: Center(child: indicator),
             ),
     );

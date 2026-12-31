@@ -66,7 +66,7 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
           BackTitleBar(title: 'Settings', onBack: () => Navigator.pop(context)),
           Expanded(
             child: ListView(
-              padding: EdgeInsets.fromLTRB(16, 4, 16, insets.bottom + 24),
+              padding: EdgeInsets.fromLTRB(16, 4, 16, insets.bottom + 36),
               children: [
                 SettingsCard(
                   title: 'Appearance',
@@ -97,10 +97,12 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
                     ),
                     const SettingsDivider(),
                     PalettePickerRow(
+                      appleTheme: settings.appleTheme,
                       dynamicColor: settings.dynamicColor,
                       selected: settings.palette,
-                      onDynamic: () => notifier.update(settings.copyWith(dynamicColor: true)),
-                      onSelect: (p) => notifier.update(settings.copyWith(dynamicColor: false, palette: p)),
+                      onApple: () => notifier.update(settings.copyWith(appleTheme: true, dynamicColor: false)),
+                      onDynamic: () => notifier.update(settings.copyWith(appleTheme: false, dynamicColor: true)),
+                      onSelect: (p) => notifier.update(settings.copyWith(appleTheme: false, dynamicColor: false, palette: p)),
                     ),
                   ],
                 ),
@@ -219,10 +221,10 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
           children: [
             DetailsHeader(
               badge: ShapeBox(
-                size: 52,
-                shape: CookieBorder.sunny,
-                color: ctx.colors.primary,
-                child: Icon(Icons.auto_awesome_rounded, color: ctx.colors.onPrimary),
+                size: 48,
+                shape: Shapes.circle,
+                color: ctx.colors.primaryContainer,
+                child: Icon(Icons.auto_awesome_rounded, color: ctx.colors.onPrimaryContainer),
               ),
               title: 'Design credits',
             ),
@@ -377,8 +379,8 @@ class _ChangelogEntry extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Padding(
-                  padding: const EdgeInsets.only(top: 5),
-                  child: ShapeBox(size: 10, shape: CookieBorder.cookie4, color: c.primary),
+                  padding: const EdgeInsets.only(top: 7),
+                  child: ShapeBox(size: 6, shape: Shapes.circle, color: c.primary),
                 ),
                 const SizedBox(width: 12),
                 Expanded(child: Text(item, style: context.text.bodyMedium)),
