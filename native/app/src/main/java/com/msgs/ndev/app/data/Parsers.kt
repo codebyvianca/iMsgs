@@ -1,0 +1,95 @@
+package com.msgs.ndev.app.data
+
+object Parsers {
+    enum class MessageCategory { PERSONAL, OTP, BANKING, PROMOTIONAL }
+
+    private val promoSuffix = Regex("""-P$""", RegexOption.IGNORE_CASE)
+    private val otpWord = Regex("""\b(otp|code|pin|passcode|verification|one[- ]time)\b""", RegexOption.IGNORE_CASE)
+    private val amountPattern = Regex("""(?:\b(?:rs\.?|inr)|₹)\s?([\d,]+(?:\.\d{1,2})?)""", RegexOption.IGNORE_CASE)
+    private val accountPattern = Regex(
+        """(?:a/c|acct|account|card)(?:\s*no\.?)?[\s:]*(?:ending(?:\s+with)?\s*|[x*]+\s*)?(\d{3,6})\b""",
+        RegexOption.IGNORE_CASE,
+    )
+    private val creditWord = Regex("""\b(credited|received|deposited|refund(?:ed)?)\b""", RegexOption.IGNORE_CASE)
+    private val debitWord = Regex("""\b(debited|spent|paid|withdrawn|sent|purchase)\b""", RegexOption.IGNORE_CASE)
+    private val validityMinutes = Regex("""valid\s+(?:for\s+)?(\d{1,3})\s*(?:min|mins|minute|minutes)\b""", RegexOption.IGNORE_CASE)
+
+    private val otpCodePatterns = listOf(
+        Regex("""\b(?:otp|code|pin|passcode|password)\b[^\d]{0,20}?\b(\d{4,8})\b""", RegexOption.IGNORE_CASE),
+        Regex("""\b(\d{4,8})\b\s*(?:is\s+(?:your|the|ur)|as\s+(?:your|the))""", RegexOption.IGNORE_CASE),
+        Regex("""(?:verify|verification|authenticate)[\s\S]{0,40}?\b(\d{4,8})\b""", RegexOption.IGNORE_CASE),
+        Regex("""\b(\d{4,8})\b"""),
+    )
+
+    private val urlPattern = Regex("""\b(?:https?://|www\.)\S+\b|\b[a-z0-9-]+\.(?:bit\.ly|tinyurl\.com|top|xyz|co|tk|ml|ga|cf|gq)\b(?:/\S*)?""", RegexOption.IGNORE_CASE)
+    private val suspiciousUrl = Regex("""(?:https?://)?(?:\d{1,3}(?:\.\d{1,3}){3}|xn--|[^/\s]+\.(?:top|xyz|tk|ml|ga|cf|gq)(?:/|$|\b)|bit\.ly/|tinyurl\.com/)""", RegexOption.IGNORE_CASE)
+    private val scamLure = Regex("""\b(kyc|account\s+(?:will\s+be\s+)?blocked|parcel\s+(?:is\s+)?on\s+hold|pay\s+fee|claim\s+your\s+prize|lottery|suspended)\b""", RegexOption.IGNORE_CASE)
+    private val phoneSender = Regex("""^\+?\d{7,}$""")
+
+    fun isPromotionalSender(sender: String): Boolean = promoSuffix.containsMatchIn(sender.trim())
+
+    fun normalizeAddress(address: String): String {
+        val trimmed = address.trim()
+        val digits = trimmed.filter(Char::isDigit)
+        return when {
+            digits.length >= 10 && trimmed.all { it.isDigit() || it in "+- ()" } -> digits.takeLast(10)
+            else -> trimmed.uppercase()
+        }
+    }
+
+    fun classify(body: String, sender: String): MessageCategory {
+        if (isPromotionalSender(sender)) return MessageCategory.PROMOTIONAL
+        if (otpWord.containsMatchIn(body) && extractOtp(body, sender, 0L) != null) return MessageCategory.OTP
+        if (amountPattern.containsMatchIn(body) && (creditWord.containsMatchIn(body) || debitWord.containsMatchIn(body))) {
+            return MessageCategory.BANKING
+        }
+        return MessageCategory.PERSONAL
+    }
+
+    fun extractOtp(body: String, sender: String, timestampMs: Long): OtpItem? {
+        if (!otpWord.containsMatchIn(body)) return null
+        val code = otpCodePatterns.firstNotNullOfOrNull { it.find(body)?.groupValues?.getOrNull(1) } ?: return null
+        val minutes = validityMinutes.find(body)?.groupValues?.getOrNull(1)?.toIntOrNull()
+        val ttlMinutes = minutes ?: 10
+        val service = cleanSender(sender)
+        return OtpItem(
+            code = code,
+            serviceName = service,
+            validityMinutes = minutes,
+            timestampMs = timestampMs,
+            expiresAtMs = timestampMs + ttlMinutes * 60_000L,
+            address = sender,
+        )
+    }
+
+    fun extractTransaction(id: String, body: String, senderName: String, address: String, timestampMs: Long): TransactionItem? {
+        val amount = amountPattern.find(body)?.groupValues?.getOrNull(1) ?: return null
+        val creditStart = creditWord.find(body)?.range?.first
+        val debitStart = debitWord.find(body)?.range?.first
+        if (creditStart == null && debitStart == null) return null
+        val isCredit = creditStart != null && (debitStart == null || creditStart < debitStart)
+        val acct = accountPattern.find(body)?.groupValues?.getOrNull(1)
+        return TransactionItem(
+            id = id,
+            amount = amount,
+            isCredit = isCredit,
+            accountLabel = if (acct != null) "A/C …$acct" else cleanSender(senderName),
+            senderName = senderName,
+            timestampMs = timestampMs,
+            address = address,
+        )
+    }
+
+    fun isSuspicious(body: String, sender: String, knownContact: Boolean = false): Boolean {
+        if (knownContact) return false
+        val urls = urlPattern.findAll(body).map { it.value }.toList()
+        if (urls.isEmpty()) return false
+        if (urls.any { suspiciousUrl.containsMatchIn(it) }) return true
+        return phoneSender.matches(sender.replace(Regex("""[\s\-()]"""), "")) && scamLure.containsMatchIn(body)
+    }
+
+    fun cleanSender(sender: String): String {
+        val stripped = sender.replace(Regex("""^[A-Z]{2}-"""), "").replace(Regex("""-[A-Z]$"""), "")
+        return stripped.ifBlank { sender }
+    }
+}

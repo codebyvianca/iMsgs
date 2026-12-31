@@ -1,0 +1,499 @@
+package com.msgs.ndev.app.ui.screens
+
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.ArrowUpward
+import androidx.compose.material.icons.rounded.Block
+import androidx.compose.material.icons.rounded.Call
+import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.DoneAll
+import androidx.compose.material.icons.rounded.ErrorOutline
+import androidx.compose.material.icons.rounded.MoreHoriz
+import androidx.compose.material.icons.rounded.NotificationsOff
+import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material.icons.rounded.Report
+import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.WarningAmber
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.msgs.ndev.app.data.MessageItem
+import com.msgs.ndev.app.data.MessagesRepository
+import com.msgs.ndev.app.data.Parsers
+import com.msgs.ndev.app.data.ThreadItem
+import com.msgs.ndev.app.ui.glass.AvatarView
+import com.msgs.ndev.app.ui.glass.GlassIconButton
+import com.msgs.ndev.app.ui.glass.LiquidGlassMenu
+import com.msgs.ndev.app.ui.glass.MenuAction
+import com.msgs.ndev.app.ui.glass.liquidPress
+import com.msgs.ndev.app.ui.glass.safariGlassSurface
+import com.msgs.ndev.app.ui.glass.topBlur
+import com.msgs.ndev.app.ui.theme.MessagesTheme
+import com.msgs.ndev.app.ui.theme.MessagesType
+import dev.liquiddroid.portable.rememberRuneBackdrop
+import dev.liquiddroid.portable.runeSource
+import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+private val avatarPalette = listOf(
+    Color(0xFF0A84FF),
+    Color(0xFF34C759),
+    Color(0xFFFF9F0A),
+    Color(0xFFAF52DE),
+    Color(0xFFFF375F),
+    Color(0xFF30B0C7),
+)
+
+fun contactAccentColor(name: String): Color = avatarPalette[kotlin.math.abs(name.hashCode()) % avatarPalette.size]
+
+@Composable
+fun ConversationScreen(
+    thread: ThreadItem,
+    messages: List<MessageItem>,
+    repository: MessagesRepository,
+    deliveryReports: Boolean,
+    onBack: () -> Unit,
+) {
+    val context = LocalContext.current
+    val colors = MessagesTheme.colors
+    val scope = rememberCoroutineScope()
+    val backdrop = rememberRuneBackdrop()
+    var draft by remember(thread.normalizedAddress) { mutableStateOf(thread.prefs.draft) }
+    var attachments by remember { mutableStateOf<List<Uri>>(emptyList()) }
+    var showMenu by remember { mutableStateOf(false) }
+    var selectedMessage by remember { mutableStateOf<MessageItem?>(null) }
+    var isBlocked by remember(thread.address) { mutableStateOf(false) }
+    val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(3)) { uris ->
+        attachments = uris.take(3)
+    }
+
+    LaunchedEffect(thread.normalizedAddress) {
+        repository.markRead(thread.address, thread.nativeThreadId)
+        isBlocked = repository.isBlocked(thread.address)
+    }
+
+    DisposableEffect(thread.normalizedAddress) {
+        onDispose { repository.saveDraft(thread.address, draft) }
+    }
+
+    val isPhone = remember(thread.address) { Regex("""^\+?[\d\s\-()]{7,}$""").matches(thread.address) }
+    val lastSentId = remember(messages) { messages.firstOrNull { it.isMe }?.id }
+    val tintColor = contactAccentColor(thread.senderName)
+
+    Box(modifier = Modifier.fillMaxSize().background(colors.background)) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .runeSource(backdrop)
+                .topBlur(88.dp, colors.barBackdrop, colors.separator, soft = true),
+        ) {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                reverseLayout = true,
+                contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 112.dp, bottom = 92.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                itemsIndexed(messages, key = { _, m -> m.id }) { idx, msg ->
+                    val newer = messages.getOrNull(idx - 1)
+                    val older = messages.getOrNull(idx + 1)
+                    val isLastInGroup = newer == null || newer.isMe != msg.isMe
+                    val isFirstInGroup = older == null || older.isMe != msg.isMe
+                    val scam = !msg.isMe && Parsers.isSuspicious(msg.body, msg.address, thread.isKnownContact)
+
+                    MessageRow(
+                        msg = msg,
+                        isFirst = isFirstInGroup,
+                        isLast = isLastInGroup,
+                        showDelivered = msg.delivered && msg.id == lastSentId,
+                        scamWarning = scam,
+                        onLongPress = { selectedMessage = msg },
+                    )
+                    val showDate = older == null || !sameDay(msg.timestampMs, older.timestampMs)
+                    if (showDate) {
+                        DateSeparator(msg.timestampMs)
+                    }
+                }
+            }
+        }
+
+        Row(
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .fillMaxWidth()
+                .windowInsetsPadding(WindowInsets.statusBars)
+                .padding(horizontal = 10.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            GlassIconButton(Icons.AutoMirrored.Rounded.ArrowBack, "Back", backdrop, onClick = onBack)
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(48.dp)
+                    .safariGlassSurface(backdrop, CircleShape, colors, shadowBlur = 12.dp, cornerRadiusDp = 24f)
+                    .padding(start = 6.dp, end = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                AvatarView(
+                    name = thread.senderName,
+                    photoUri = thread.photoUri,
+                    repository = repository,
+                    size = 36.dp,
+                    tintBackground = tintColor.copy(alpha = 0.22f),
+                    tintForeground = tintColor,
+                )
+                Spacer(Modifier.width(10.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(thread.senderName, color = colors.label, style = MessagesType.headline, maxLines = 1)
+                    if (thread.senderName != thread.address) {
+                        Text(thread.address, color = colors.secondaryLabel, style = MessagesType.caption, maxLines = 1)
+                    }
+                }
+            }
+            if (isPhone) {
+                GlassIconButton(
+                    icon = Icons.Rounded.Call,
+                    contentDescription = "Call",
+                    backdrop = backdrop,
+                    onClick = {
+                        runCatching { context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:${thread.address}"))) }
+                    },
+                )
+            }
+            Box {
+                GlassIconButton(Icons.Rounded.MoreHoriz, "More options", backdrop, onClick = { showMenu = true })
+                LiquidGlassMenu(
+                    expanded = showMenu,
+                    onDismiss = { showMenu = false },
+                    backdrop = backdrop,
+                    anchorOrigin = TransformOrigin(1f, 0f),
+                    alignment = Alignment.TopEnd,
+                    actions = listOf(
+                        MenuAction(
+                            label = if (thread.prefs.muted) "Unmute" else "Mute",
+                            icon = if (thread.prefs.muted) Icons.Rounded.NotificationsActive else Icons.Rounded.NotificationsOff,
+                            onClick = { scope.launch { repository.setMuted(thread.address, !thread.prefs.muted) } },
+                        ),
+                        MenuAction(
+                            label = if (thread.prefs.spam) "Not spam" else "Report spam",
+                            icon = Icons.Rounded.Report,
+                            onClick = {
+                                scope.launch {
+                                    repository.setSpam(thread.address, !thread.prefs.spam)
+                                    if (!thread.prefs.spam) onBack()
+                                }
+                            },
+                        ),
+                        MenuAction(
+                            label = if (isBlocked) "Unblock" else "Block",
+                            icon = Icons.Rounded.Block,
+                            destructive = !isBlocked,
+                            onClick = {
+                                scope.launch {
+                                    if (!repository.canBlock()) {
+                                        Toast.makeText(context, "Set Messages as default SMS app to block", Toast.LENGTH_SHORT).show()
+                                        return@launch
+                                    }
+                                    if (isBlocked) repository.unblockNumber(thread.address)
+                                    else {
+                                        repository.blockNumber(thread.address)
+                                        onBack()
+                                    }
+                                }
+                            },
+                        ),
+                        MenuAction(
+                            label = "Copy number",
+                            icon = Icons.Rounded.ContentCopy,
+                            onClick = { copyText(context, thread.address) },
+                        ),
+                        MenuAction(
+                            label = "Delete conversation",
+                            icon = Icons.Rounded.DeleteOutline,
+                            destructive = true,
+                            onClick = {
+                                scope.launch {
+                                    repository.deleteThread(thread.address, thread.nativeThreadId)
+                                    onBack()
+                                }
+                            },
+                        ),
+                    ),
+                )
+            }
+        }
+
+        Column(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .windowInsetsPadding(WindowInsets.navigationBars)
+                .imePadding()
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+        ) {
+            if (attachments.isNotEmpty()) {
+                Text(
+                    text = "${attachments.size} photo${if (attachments.size == 1) "" else "s"} attached — tap to clear",
+                    color = colors.accent,
+                    style = MessagesType.footnote,
+                    modifier = Modifier
+                        .padding(start = 12.dp, bottom = 6.dp)
+                        .clickable { attachments = emptyList() },
+                )
+            }
+            Row(
+                verticalAlignment = Alignment.Bottom,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                GlassIconButton(
+                    icon = Icons.Rounded.Add,
+                    contentDescription = "Attach photos",
+                    backdrop = backdrop,
+                    onClick = {
+                        photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                    },
+                )
+                Row(
+                    modifier = Modifier
+                        .weight(1f)
+                        .safariGlassSurface(backdrop, RoundedCornerShape(24.dp), colors, shadowBlur = 14.dp, cornerRadiusDp = 24f)
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(modifier = Modifier.weight(1f)) {
+                        if (draft.isEmpty()) {
+                            Text("Text message", color = colors.secondaryLabel, style = MessagesType.body)
+                        }
+                        BasicTextField(
+                            value = draft,
+                            onValueChange = { draft = it },
+                            maxLines = 5,
+                            textStyle = MessagesType.body.copy(color = colors.label),
+                            cursorBrush = SolidColor(colors.accent),
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                    if (draft.length > 120 && attachments.isEmpty()) {
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = "${160 - draft.length}",
+                            color = if (draft.length > 160) colors.destructive else colors.secondaryLabel,
+                            style = MessagesType.caption,
+                        )
+                    }
+                }
+                val canSend = draft.isNotBlank() || attachments.isNotEmpty()
+                Box(
+                    modifier = Modifier
+                        .size(48.dp)
+                        .liquidPress(enabled = canSend, reducedMotion = colors.reducedMotion)
+                        .clip(CircleShape)
+                        .background(if (canSend) colors.accent else colors.tertiaryBackground)
+                        .clickable(enabled = canSend) {
+                            val text = draft.trim()
+                            val media = attachments
+                            draft = ""
+                            attachments = emptyList()
+                            repository.saveDraft(thread.address, "")
+                            scope.launch {
+                                runCatching {
+                                    if (media.isNotEmpty()) repository.sendMms(thread.address, text.ifBlank { null }, media)
+                                    else repository.sendSms(thread.address, text, deliveryReports)
+                                    repository.sync()
+                                }.onFailure {
+                                    Toast.makeText(context, "Couldn't send message", Toast.LENGTH_SHORT).show()
+                                }
+                            }
+                        },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        Icons.Rounded.ArrowUpward,
+                        contentDescription = "Send",
+                        tint = if (canSend) colors.onAccent else colors.tertiaryLabel,
+                        modifier = Modifier.size(22.dp),
+                    )
+                }
+            }
+        }
+
+        val activeMsg = selectedMessage
+        if (activeMsg != null) {
+            LiquidGlassMenu(
+                expanded = true,
+                onDismiss = { selectedMessage = null },
+                backdrop = backdrop,
+                alignment = Alignment.Center,
+                anchorOrigin = TransformOrigin(0.5f, 0.5f),
+                actions = listOf(
+                    MenuAction("Copy", Icons.Rounded.ContentCopy) { copyText(context, activeMsg.body) },
+                    MenuAction("Share", Icons.Rounded.Share) {
+                        context.startActivity(
+                            Intent.createChooser(
+                                Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, activeMsg.body),
+                                "Share message",
+                            ),
+                        )
+                    },
+                ),
+            )
+        }
+    }
+}
+
+@Composable
+private fun MessageRow(
+    msg: MessageItem,
+    isFirst: Boolean,
+    isLast: Boolean,
+    showDelivered: Boolean,
+    scamWarning: Boolean,
+    onLongPress: () -> Unit,
+) {
+    val colors = MessagesTheme.colors
+    val big = 20.dp
+    val small = 6.dp
+    val shape = RoundedCornerShape(
+        topStart = if (msg.isMe) big else if (isFirst) big else small,
+        bottomStart = if (msg.isMe) big else if (isLast) small else small,
+        topEnd = if (msg.isMe) if (isFirst) big else small else big,
+        bottomEnd = if (msg.isMe) if (isLast) small else small else big,
+    )
+    val bubbleBg = when {
+        msg.failed -> colors.destructive.copy(alpha = 0.16f)
+        msg.isMe -> colors.accent
+        else -> colors.cardBackground
+    }
+    val bubbleFg = when {
+        msg.failed -> colors.destructive
+        msg.isMe -> colors.onAccent
+        else -> colors.label
+    }
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(bottom = if (isLast) 8.dp else 1.dp),
+        horizontalAlignment = if (msg.isMe) Alignment.End else Alignment.Start,
+    ) {
+        Box(
+            modifier = Modifier
+                .widthIn(max = 290.dp)
+                .clip(shape)
+                .background(bubbleBg)
+                .combinedClickable(onClick = {}, onLongClick = onLongPress)
+                .padding(horizontal = 14.dp, vertical = 9.dp),
+        ) {
+            Text(msg.body, color = bubbleFg, style = MessagesType.body)
+        }
+        if (scamWarning) {
+            Row(
+                modifier = Modifier
+                    .padding(top = 4.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(colors.destructive.copy(alpha = 0.14f))
+                    .padding(horizontal = 10.dp, vertical = 5.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Icon(Icons.Rounded.WarningAmber, contentDescription = null, tint = colors.destructive, modifier = Modifier.size(14.dp))
+                Text("Possible scam link — be careful", color = colors.destructive, style = MessagesType.caption)
+            }
+        }
+        if (showDelivered || msg.failed) {
+            Row(
+                modifier = Modifier.padding(top = 3.dp, end = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Icon(
+                    if (msg.failed) Icons.Rounded.ErrorOutline else Icons.Rounded.DoneAll,
+                    contentDescription = null,
+                    tint = if (msg.failed) colors.destructive else colors.secondaryLabel,
+                    modifier = Modifier.size(13.dp),
+                )
+                Text(
+                    if (msg.failed) "Not sent" else "Delivered",
+                    color = if (msg.failed) colors.destructive else colors.secondaryLabel,
+                    style = MessagesType.caption,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun DateSeparator(timestampMs: Long) {
+    val colors = MessagesTheme.colors
+    val label = remember(timestampMs) {
+        val fmt = SimpleDateFormat("EEE, MMM d", Locale.getDefault())
+        fmt.format(Date(timestampMs))
+    }
+    Box(modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp), contentAlignment = Alignment.Center) {
+        Text(label, color = colors.secondaryLabel, style = MessagesType.caption)
+    }
+}
+
+private fun sameDay(a: Long, b: Long): Boolean {
+    val f = SimpleDateFormat("yyyyMMdd", Locale.getDefault())
+    return f.format(Date(a)) == f.format(Date(b))
+}
+
+private fun copyText(context: Context, text: String) {
+    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+    cm.setPrimaryClip(ClipData.newPlainText("Messages", text))
+    Toast.makeText(context, "Copied", Toast.LENGTH_SHORT).show()
+}
