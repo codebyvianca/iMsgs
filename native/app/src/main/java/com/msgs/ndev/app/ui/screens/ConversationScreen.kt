@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -92,12 +93,12 @@ import java.util.Date
 import java.util.Locale
 
 private val avatarPalette = listOf(
-    Color(0xFF0A84FF),
-    Color(0xFF34C759),
-    Color(0xFFFF9F0A),
-    Color(0xFFAF52DE),
-    Color(0xFFFF375F),
-    Color(0xFF30B0C7),
+    Color(0xFF4B6850),
+    Color(0xFF6B8068),
+    Color(0xFF8C6B4E),
+    Color(0xFF5C6B73),
+    Color(0xFF7D6268),
+    Color(0xFF9A7B4F),
 )
 
 fun contactAccentColor(name: String): Color = avatarPalette[kotlin.math.abs(name.hashCode()) % avatarPalette.size]
@@ -126,6 +127,10 @@ fun ConversationScreen(
     LaunchedEffect(thread.normalizedAddress) {
         repository.markRead(thread.address, thread.nativeThreadId)
         isBlocked = repository.isBlocked(thread.address)
+    }
+
+    BackHandler(enabled = selectedMessage != null || showMenu) {
+        if (selectedMessage != null) selectedMessage = null else showMenu = false
     }
 
     DisposableEffect(thread.normalizedAddress) {
@@ -429,15 +434,20 @@ private fun MessageRow(
         modifier = Modifier.fillMaxWidth().padding(bottom = if (isLast) 8.dp else 1.dp),
         horizontalAlignment = if (msg.isMe) Alignment.End else Alignment.Start,
     ) {
-        Box(
-            modifier = Modifier
-                .widthIn(max = 290.dp)
-                .clip(shape)
-                .background(bubbleBg)
-                .combinedClickable(onClick = {}, onLongClick = onLongPress)
-                .padding(horizontal = 14.dp, vertical = 9.dp),
-        ) {
-            Text(msg.body, color = bubbleFg, style = MessagesType.body)
+        if (msg.body.isNotEmpty()) {
+            Box(
+                modifier = Modifier
+                    .widthIn(max = 290.dp)
+                    .clip(shape)
+                    .background(bubbleBg)
+                    .then(
+                        if (!msg.isMe && !msg.failed) Modifier.border(0.5.dp, colors.separator, shape) else Modifier,
+                    )
+                    .combinedClickable(onClick = {}, onLongClick = onLongPress)
+                    .padding(horizontal = 14.dp, vertical = 9.dp),
+            ) {
+                Text(msg.body, color = bubbleFg, style = MessagesType.body)
+            }
         }
         if (scamWarning) {
             Row(
@@ -479,11 +489,24 @@ private fun MessageRow(
 private fun DateSeparator(timestampMs: Long) {
     val colors = MessagesTheme.colors
     val label = remember(timestampMs) {
-        val fmt = SimpleDateFormat("EEE, MMM d", Locale.getDefault())
-        fmt.format(Date(timestampMs))
+        val now = System.currentTimeMillis()
+        when {
+            sameDay(timestampMs, now) -> "Today"
+            sameDay(timestampMs, now - 86_400_000L) -> "Yesterday"
+            else -> SimpleDateFormat("EEE, MMM d", Locale.getDefault()).format(Date(timestampMs))
+        }
     }
     Box(modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp), contentAlignment = Alignment.Center) {
-        Text(label, color = colors.secondaryLabel, style = MessagesType.caption)
+        Text(
+            text = label,
+            color = colors.secondaryLabel,
+            style = MessagesType.caption,
+            modifier = Modifier
+                .clip(CircleShape)
+                .background(colors.cardBackground.copy(alpha = 0.8f))
+                .border(0.5.dp, colors.separator, CircleShape)
+                .padding(horizontal = 10.dp, vertical = 4.dp),
+        )
     }
 }
 

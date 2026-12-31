@@ -1,7 +1,6 @@
 package com.msgs.ndev.app.ui.theme
 
 import android.content.Context
-import android.os.Build
 import android.provider.Settings
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
@@ -30,7 +29,6 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.sp
-import com.msgs.ndev.app.MaterialYouColors
 import com.msgs.ndev.app.R
 import com.msgs.ndev.app.data.GlassStyle
 import com.msgs.ndev.app.data.ThemeModePref
@@ -40,7 +38,6 @@ import kotlinx.coroutines.launch
 @Immutable
 data class MessagesColors(
     val isDark: Boolean,
-    val oledBlack: Boolean,
     val background: Color,
     val groupedBackground: Color,
     val cardBackground: Color,
@@ -66,63 +63,61 @@ data class MessagesColors(
     val reducedMotion: Boolean,
 )
 
-private val LightColors = MessagesColors(
+private val SageCreamLight = MessagesColors(
     isDark = false,
-    oledBlack = false,
-    background = Color(0xFFFFFFFF),
-    groupedBackground = Color(0xFFF2F2F7),
-    cardBackground = Color(0xFFFFFFFF),
-    tertiaryBackground = Color(0xFFE5E5EA),
-    label = Color(0xFF000000),
-    secondaryLabel = Color(0xFF5A5A60),
-    tertiaryLabel = Color(0xFF8E8E93),
-    separator = Color(0x333C3C43),
-    accent = Color(0xFF0062CC),
-    onAccent = Color(0xFFFFFFFF),
-    accentContainer = Color(0xFFDDEBFD),
-    destructive = Color(0xFFC91D16),
-    green = Color(0xFF1B7A37),
-    orange = Color(0xFFC96A00),
-    glassSurface = Color(0x88FFFFFF),
-    glassElevated = Color(0xC2FFFFFF),
-    glassBorder = Color(0x2E000000),
-    barBackdrop = Color(0x99F7F7FA),
-    pillBackground = Color(0x1E767680),
-    scrim = Color(0x47000000),
+    background = Color(0xFFF6F3EA),
+    groupedBackground = Color(0xFFEEEADF),
+    cardBackground = Color(0xFFFAF8F2),
+    tertiaryBackground = Color(0xFFE3DFD2),
+    label = Color(0xFF1E241D),
+    secondaryLabel = Color(0xFF535D4F),
+    tertiaryLabel = Color(0xFF727C6C),
+    separator = Color(0x2E3D4738),
+    accent = Color(0xFF4B6850),
+    onAccent = Color(0xFFFAF8F2),
+    accentContainer = Color(0xFFDCE5D8),
+    destructive = Color(0xFFAE3A2B),
+    green = Color(0xFF3E6B47),
+    orange = Color(0xFFA66318),
+    glassSurface = Color(0x8AF7F4EB),
+    glassElevated = Color(0xC6FAF8F2),
+    glassBorder = Color(0x283D4738),
+    barBackdrop = Color(0xB3F3EFE4),
+    pillBackground = Color(0x1E4B6850),
+    scrim = Color(0x471B2219),
     glassStyle = GlassStyle.LIQUID,
     liquidGlassTint = 0.44f,
     reducedMotion = false,
 )
 
-private val DarkColors = MessagesColors(
+private val SageCreamDark = MessagesColors(
     isDark = true,
-    oledBlack = false,
-    background = Color(0xFF000000),
-    groupedBackground = Color(0xFF000000),
-    cardBackground = Color(0xFF1C1C1E),
-    tertiaryBackground = Color(0xFF2C2C2E),
-    label = Color(0xFFFFFFFF),
-    secondaryLabel = Color(0xFFAEAEB2),
-    tertiaryLabel = Color(0xFF6E6E73),
-    separator = Color(0x47545458),
-    accent = Color(0xFF4DA3FF),
-    onAccent = Color(0xFF071321),
-    accentContainer = Color(0xFF122D4A),
-    destructive = Color(0xFFFF6961),
-    green = Color(0xFF34C759),
-    orange = Color(0xFFFF9F0A),
-    glassSurface = Color(0x7A202024),
-    glassElevated = Color(0xA828282D),
-    glassBorder = Color(0x28FFFFFF),
-    barBackdrop = Color(0xA6141416),
-    pillBackground = Color(0x38787880),
-    scrim = Color(0x80000000),
+    background = Color(0xFF141914),
+    groupedBackground = Color(0xFF111611),
+    cardBackground = Color(0xFF1E251D),
+    tertiaryBackground = Color(0xFF2B342A),
+    label = Color(0xFFF2EFE6),
+    secondaryLabel = Color(0xFFB5BDAE),
+    tertiaryLabel = Color(0xFF818C7A),
+    separator = Color(0x4562705B),
+    accent = Color(0xFF98B89B),
+    onAccent = Color(0xFF111811),
+    accentContainer = Color(0xFF2A392B),
+    destructive = Color(0xFFEE897C),
+    green = Color(0xFF86C591),
+    orange = Color(0xFFE0B46F),
+    glassSurface = Color(0x7D1E261E),
+    glassElevated = Color(0xAD263025),
+    glassBorder = Color(0x28E8E4D8),
+    barBackdrop = Color(0xB8161C16),
+    pillBackground = Color(0x3898B89B),
+    scrim = Color(0x800B0F0B),
     glassStyle = GlassStyle.LIQUID,
     liquidGlassTint = 0.44f,
     reducedMotion = false,
 )
 
-val LocalMessagesColors = staticCompositionLocalOf { LightColors }
+val LocalMessagesColors = staticCompositionLocalOf { SageCreamLight }
 
 object MessagesTheme {
     val colors: MessagesColors
@@ -245,7 +240,7 @@ private class PressWashNode(private val source: InteractionSource) : Modifier.No
     override fun ContentDrawScope.draw() {
         drawContent()
         if (pressed) {
-            drawRect(Color.Gray.copy(alpha = 0.14f))
+            drawRect(Color(0xFF4B6850).copy(alpha = 0.11f))
         }
     }
 }
@@ -259,8 +254,6 @@ fun isSystemReducedMotion(context: Context): Boolean {
 @Composable
 fun ProvideMessagesTheme(
     themeMode: ThemeModePref,
-    oledBlack: Boolean,
-    useWallpaperAccent: Boolean,
     glassStyle: GlassStyle,
     liquidGlassTint: Float,
     reduceMotionPref: Boolean,
@@ -275,34 +268,17 @@ fun ProvideMessagesTheme(
         ThemeModePref.SYSTEM -> systemDark
     }
     val clampedTint = liquidGlassTint.coerceIn(0f, 1f)
-    val base = if (useDark) DarkColors else LightColors
-    val wallpaperAccent = remember(context, useDark, useWallpaperAccent) {
-        if (!useWallpaperAccent || Build.VERSION.SDK_INT < Build.VERSION_CODES.S) null
-        else runCatching {
-            val map = MaterialYouColors.read(context) ?: return@runCatching null
-            @Suppress("UNCHECKED_CAST")
-            val roles = map["roles"] as? Map<String, Map<String, Int>>
-            val key = if (useDark) "dark" else "light"
-            val primary = roles?.get(key)?.get("primary")
-            if (primary != null) Color(primary) else null
-        }.getOrNull()
-    }
-
-    val surfaceAlpha = (0.24f + clampedTint * 0.48f).coerceIn(0.20f, 0.78f)
-    val elevatedAlpha = (0.42f + clampedTint * 0.44f).coerceIn(0.38f, 0.90f)
-    val backdropAlpha = (0.30f + clampedTint * 0.46f).coerceIn(0.26f, 0.82f)
-    val accent = wallpaperAccent ?: base.accent
+    val base = if (useDark) SageCreamDark else SageCreamLight
+    val surfaceAlpha = (0.28f + clampedTint * 0.46f).coerceIn(0.24f, 0.80f)
+    val elevatedAlpha = (0.48f + clampedTint * 0.40f).coerceIn(0.44f, 0.92f)
+    val backdropAlpha = (0.34f + clampedTint * 0.44f).coerceIn(0.30f, 0.84f)
     val reduced = reduceMotionPref || remember(context) { isSystemReducedMotion(context) }
 
     val resolved = base.copy(
-        oledBlack = useDark && oledBlack,
-        cardBackground = if (useDark && oledBlack) Color(0xFF0E0E10) else base.cardBackground,
-        accent = accent,
-        onAccent = if (useDark) Color(0xFF071321) else Color.White,
         glassSurface = base.glassSurface.copy(alpha = surfaceAlpha),
         glassElevated = base.glassElevated.copy(alpha = elevatedAlpha),
         barBackdrop = if (statusTintColor != null) {
-            lerp(base.barBackdrop, statusTintColor.copy(alpha = backdropAlpha), if (useDark) 0.22f else 0.14f)
+            lerp(base.barBackdrop, statusTintColor.copy(alpha = backdropAlpha), if (useDark) 0.18f else 0.10f)
         } else {
             base.barBackdrop.copy(alpha = backdropAlpha)
         },

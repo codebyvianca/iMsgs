@@ -112,8 +112,6 @@ data class TransactionItem(
 data class AppSettings(
     val onboardingDone: Boolean = false,
     val themeMode: ThemeModePref = ThemeModePref.SYSTEM,
-    val oledBlack: Boolean = false,
-    val useWallpaperAccent: Boolean = false,
     val glassStyle: GlassStyle = GlassStyle.LIQUID,
     val liquidGlassTint: Float = 0.44f, // 0 = Clear, 1 = Tinted
     val barLayout: BarLayout = BarLayout.BOTTOM,

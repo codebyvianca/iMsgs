@@ -7,6 +7,7 @@ import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -19,8 +20,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.graphics.toArgb
 import androidx.core.content.ContextCompat
+import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.platform.LocalView
+import androidx.core.view.WindowCompat
+import androidx.compose.ui.graphics.toArgb
 import com.msgs.ndev.app.data.MessagesRepository
 import com.msgs.ndev.app.data.Parsers
 import com.msgs.ndev.app.data.SettingsStore
@@ -38,12 +42,14 @@ import kotlinx.coroutines.launch
 class MainActivity : ComponentActivity() {
     private lateinit var settingsStore: SettingsStore
     private lateinit var repository: MessagesRepository
+    private var pendingDeepLinkAddress = mutableStateOf<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         settingsStore = SettingsStore(this)
         repository = MessagesRepository(this, settingsStore)
+        handleIncomingIntent(intent) { addr -> pendingDeepLinkAddress.value = addr }
 
         setContent {
             val settings by settingsStore.settings.collectAsState()
@@ -94,8 +100,22 @@ class MainActivity : ComponentActivity() {
             }
 
             LaunchedEffect(Unit) {
-                handleIncomingIntent(intent) { addr -> activeThreadAddress = addr }
                 repository.sync()
+            }
+
+            LaunchedEffect(pendingDeepLinkAddress.value) {
+                pendingDeepLinkAddress.value?.let { addr ->
+                    activeThreadAddress = addr
+                    showSettings = false
+                    pendingDeepLinkAddress.value = null
+                }
+            }
+
+            BackHandler(enabled = showSettings || activeThread != null) {
+                when {
+                    showSettings -> showSettings = false
+                    activeThread != null -> activeThreadAddress = null
+                }
             }
 
             DisposableEffect(Unit) {
@@ -106,16 +126,20 @@ class MainActivity : ComponentActivity() {
             val statusTint = activeThread?.let { contactAccentColor(it.senderName) }
             ProvideMessagesTheme(
                 themeMode = settings.themeMode,
-                oledBlack = settings.oledBlack,
-                useWallpaperAccent = settings.useWallpaperAccent,
                 glassStyle = settings.glassStyle,
                 liquidGlassTint = settings.liquidGlassTint,
                 reduceMotionPref = settings.reduceMotion,
                 statusTintColor = statusTint,
             ) {
                 val dark = MessagesTheme.colors.isDark
-                val barTint = statusTint?.copy(alpha = if (dark) 0.22f else 0.14f)?.toArgb()
+                val view = LocalView.current
+                val barTint = statusTint?.copy(alpha = if (dark) 0.18f else 0.10f)?.toArgb()
                     ?: android.graphics.Color.TRANSPARENT
+                SideEffect {
+                    val controller = WindowCompat.getInsetsController(window, view)
+                    controller.isAppearanceLightStatusBars = !dark
+                    controller.isAppearanceLightNavigationBars = !dark
+                }
                 LaunchedEffect(dark, barTint) {
                     enableEdgeToEdge(
                         statusBarStyle = if (dark) SystemBarStyle.dark(barTint) else SystemBarStyle.light(barTint, barTint),
@@ -182,6 +206,12 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleIncomingIntent(intent) { addr -> pendingDeepLinkAddress.value = addr }
     }
 
     private fun handleIncomingIntent(intent: Intent?, onAddress: (String) -> Unit) {

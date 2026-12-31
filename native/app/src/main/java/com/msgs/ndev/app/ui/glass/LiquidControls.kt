@@ -182,8 +182,8 @@ fun LiquidTabBar(
         modifier = containerModifier
             .safariGlassSurface(backdrop, shape, colors, shadowBlur = 18.dp, cornerRadiusDp = 28f),
     ) {
-        val lensFill = if (colors.isDark) Color.White.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.92f)
-        val lensBorder = if (colors.isDark) Color.White.copy(alpha = 0.16f) else Color.Black.copy(alpha = 0.05f)
+        val lensFill = if (colors.isDark) Color(0xFFF2EFE6).copy(alpha = 0.14f) else Color(0xFFFAF8F2).copy(alpha = 0.92f)
+        val lensBorder = if (colors.isDark) Color(0xFFE8E4D8).copy(alpha = 0.16f) else Color(0xFF3D4738).copy(alpha = 0.08f)
         Box(
             modifier = Modifier
                 .offset(
@@ -205,7 +205,7 @@ fun LiquidTabBar(
                 val isSelected = idx == selectedIndex
                 val iconColor by animateColorAsState(
                     targetValue = if (isSelected) {
-                        if (colors.isDark) Color.White else colors.accent
+                        if (colors.isDark) Color(0xFFF2EFE6) else colors.accent
                     } else {
                         colors.label.copy(alpha = 0.68f)
                     },
@@ -234,7 +234,7 @@ fun LiquidTabBar(
                                     .align(Alignment.TopEnd)
                                     .offset(x = 8.dp, y = (-6).dp)
                                     .background(colors.accent, CircleShape)
-                                    .border(1.5.dp, if (colors.isDark) Color(0xFF1E1E22) else Color.White, CircleShape)
+                                    .border(1.5.dp, if (colors.isDark) Color(0xFF1E261E) else Color(0xFFFAF8F2), CircleShape)
                                     .padding(horizontal = 5.dp, vertical = 1.dp),
                                 contentAlignment = Alignment.Center,
                             ) {
@@ -375,7 +375,10 @@ fun LiquidGlassMenu(
                     this.alpha = alpha
                     transformOrigin = anchorOrigin
                 }
-                .safariGlassSurface(backdrop, shape, colors, elevated = true, shadowBlur = 24.dp, cornerRadiusDp = 22f)
+                .glassShadow(shape, blur = 26.dp, alpha = if (colors.isDark) 0.48f else 0.16f, drop = 10.dp)
+                .clip(shape)
+                .background(colors.cardBackground.copy(alpha = 0.96f))
+                .glassRim(shape, colors.isDark)
                 .padding(vertical = 6.dp),
         ) {
             actions.forEachIndexed { idx, action ->

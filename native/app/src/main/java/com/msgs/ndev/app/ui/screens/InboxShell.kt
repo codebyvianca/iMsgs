@@ -5,6 +5,7 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.res.Configuration
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -151,6 +152,18 @@ fun InboxShell(
     }
     var actionThread by remember { mutableStateOf<ThreadItem?>(null) }
     val listState = rememberLazyListState()
+
+    BackHandler(enabled = actionThread != null || menuExpanded || searchMode || section != InboxSection.CHATS) {
+        when {
+            actionThread != null -> actionThread = null
+            menuExpanded -> menuExpanded = false
+            searchMode -> {
+                searchQuery = ""
+                searchMode = false
+            }
+            section != InboxSection.CHATS -> section = InboxSection.CHATS
+        }
+    }
 
     val isScrolled by remember {
         derivedStateOf { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 80 }
@@ -592,7 +605,16 @@ private fun FloatingToolbarCluster(
         ) {
             Icon(tabs[selectedIdx].selectedIcon, contentDescription = null, tint = colors.accent, modifier = Modifier.size(17.dp))
             Text(tabs[selectedIdx].label, color = colors.label, style = MessagesType.headline.copy(fontSize = 14.sp))
-            Icon(Icons.Rounded.MoreHoriz, contentDescription = "Actions", tint = colors.secondaryLabel, modifier = Modifier.size(18.dp).clickable { onMenu() })
+            Icon(
+                Icons.Rounded.MoreHoriz,
+                contentDescription = "Actions",
+                tint = colors.secondaryLabel,
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .clickable { onMenu() }
+                    .padding(4.dp)
+                    .size(18.dp),
+            )
         }
         return
     }
@@ -632,15 +654,16 @@ private fun LandscapeSidebar(
     onCollapse: () -> Unit,
 ) {
     val colors = MessagesTheme.colors
-    Column(
-        modifier = Modifier
-            .width(232.dp)
-            .fillMaxHeight()
-            .background(if (colors.isDark) Color(0xFF141416) else Color(0xFFF2F2F7))
-            .windowInsetsPadding(WindowInsets.statusBars)
-            .windowInsetsPadding(WindowInsets.navigationBars)
-            .padding(14.dp),
-    ) {
+    Row(modifier = Modifier.width(232.dp).fillMaxHeight()) {
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxHeight()
+                .background(colors.groupedBackground)
+                .windowInsetsPadding(WindowInsets.statusBars)
+                .windowInsetsPadding(WindowInsets.navigationBars)
+                .padding(14.dp),
+        ) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -720,6 +743,8 @@ private fun LandscapeSidebar(
             Spacer(Modifier.width(10.dp))
             Text("Settings", color = colors.label, style = MessagesType.callout)
         }
+        }
+        Box(modifier = Modifier.width(0.5.dp).fillMaxHeight().background(colors.separator))
     }
 }
 

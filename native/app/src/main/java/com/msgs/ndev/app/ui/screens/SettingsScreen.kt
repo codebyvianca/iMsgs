@@ -3,6 +3,7 @@ package com.msgs.ndev.app.ui.screens
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -33,24 +34,30 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.ViewSidebar
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ChevronRight
-import androidx.compose.material.icons.rounded.Contrast
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.DoneAll
 import androidx.compose.material.icons.rounded.Notifications
-import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.ScreenRotation
 import androidx.compose.material.icons.rounded.SlowMotionVideo
 import androidx.compose.material.icons.rounded.Sms
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -73,6 +80,7 @@ import com.msgs.ndev.app.ui.theme.MessagesTheme
 import com.msgs.ndev.app.ui.theme.MessagesType
 import dev.liquiddroid.portable.rememberRuneBackdrop
 import dev.liquiddroid.portable.runeSource
+import kotlinx.coroutines.launch
 
 @Composable
 fun SettingsScreen(
@@ -84,11 +92,24 @@ fun SettingsScreen(
 ) {
     val context = LocalContext.current
     val colors = MessagesTheme.colors
+    val scope = rememberCoroutineScope()
     val backdrop = rememberRuneBackdrop()
     val isDefault = remember { repository.isDefaultSmsApp() }
+    var showBlocked by remember { mutableStateOf(false) }
+    var blockedNumbers by remember { mutableStateOf<List<String>>(emptyList()) }
+    var canBlock by remember { mutableStateOf(false) }
     val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) onUpdate { it.copy(profilePhotoUri = uri.toString()) }
     }
+
+    LaunchedEffect(showBlocked) {
+        if (showBlocked) {
+            canBlock = repository.canBlock()
+            blockedNumbers = if (canBlock) repository.getBlockedNumbers() else emptyList()
+        }
+    }
+
+    BackHandler(enabled = showBlocked) { showBlocked = false }
 
     Box(modifier = Modifier.fillMaxSize().background(colors.groupedBackground)) {
         LazyColumn(
@@ -157,20 +178,12 @@ fun SettingsScreen(
                     HairlineDivider()
                     SegmentRow(
                         icon = Icons.Rounded.DarkMode,
-                        title = "Appearance",
+                        title = "Sage + Cream mode",
                         options = ThemeModePref.entries,
                         selected = settings.themeMode,
                         label = { it.label },
                         onSelect = { m -> onUpdate { it.copy(themeMode = m) } },
                     )
-                    HairlineDivider()
-                    ToggleRow(Icons.Rounded.Contrast, "Pure black", "True black cards for OLED", settings.oledBlack) {
-                        onUpdate { s -> s.copy(oledBlack = it) }
-                    }
-                    HairlineDivider()
-                    ToggleRow(Icons.Rounded.Palette, "Wallpaper accent", "Tint accent from Android 12+ wallpaper", settings.useWallpaperAccent) {
-                        onUpdate { s -> s.copy(useWallpaperAccent = it) }
-                    }
                     HairlineDivider()
                     ToggleRow(Icons.Rounded.SlowMotionVideo, "Reduce motion", "Crossfades instead of springs & bends", settings.reduceMotion) {
                         onUpdate { s -> s.copy(reduceMotion = it) }
@@ -213,10 +226,10 @@ fun SettingsScreen(
                         AppIconChoice.entries.forEach { choice ->
                             val selected = choice == settings.appIcon
                             val swatch = when (choice) {
-                                AppIconChoice.DEFAULT -> Color(0xFF0062CC)
-                                AppIconChoice.DARK -> Color(0xFF141418)
-                                AppIconChoice.CLEAR -> Color(0xFFDCE4EE)
-                                AppIconChoice.MINT -> Color(0xFF1B7A37)
+                                AppIconChoice.DEFAULT -> Color(0xFF4B6850)
+                                AppIconChoice.DARK -> Color(0xFF1A221A)
+                                AppIconChoice.CLEAR -> Color(0xFFEDE8DB)
+                                AppIconChoice.MINT -> Color(0xFF6B8F71)
                             }
                             val checkColor = if (choice == AppIconChoice.CLEAR) Color(0xFF1C2430) else Color.White
                             Column(
@@ -261,6 +274,13 @@ fun SettingsScreen(
                     }
                     HairlineDivider()
                     ActionRow(
+                        icon = Icons.Rounded.Block,
+                        title = "Blocked numbers",
+                        subtitle = "Manage system blocked senders",
+                        onClick = { showBlocked = true },
+                    )
+                    HairlineDivider()
+                    ActionRow(
                         icon = Icons.Rounded.Notifications,
                         title = "Notifications",
                         subtitle = "Sounds, quick reply & OTP action",
@@ -301,6 +321,48 @@ fun SettingsScreen(
         ) {
             GlassIconButton(Icons.AutoMirrored.Rounded.ArrowBack, "Back", backdrop, onClick = onBack)
             Text("Settings", color = colors.label, style = MessagesType.title1)
+        }
+
+        if (showBlocked) {
+            AlertDialog(
+                onDismissRequest = { showBlocked = false },
+                containerColor = colors.cardBackground,
+                title = { Text("Blocked numbers", color = colors.label, style = MessagesType.headline) },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        when {
+                            !canBlock -> Text(
+                                "Set Messages as your default SMS app to manage the shared system block list.",
+                                color = colors.secondaryLabel,
+                                style = MessagesType.subheadline,
+                            )
+                            blockedNumbers.isEmpty() -> Text(
+                                "No blocked numbers.",
+                                color = colors.secondaryLabel,
+                                style = MessagesType.subheadline,
+                            )
+                            else -> blockedNumbers.forEach { number ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                ) {
+                                    Text(number, color = colors.label, style = MessagesType.callout)
+                                    TextButton(onClick = {
+                                        scope.launch {
+                                            repository.unblockNumber(number)
+                                            blockedNumbers = repository.getBlockedNumbers()
+                                        }
+                                    }) { Text("Unblock", color = colors.accent) }
+                                }
+                            }
+                        }
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = { showBlocked = false }) { Text("Done", color = colors.accent) }
+                },
+            )
         }
     }
 }
