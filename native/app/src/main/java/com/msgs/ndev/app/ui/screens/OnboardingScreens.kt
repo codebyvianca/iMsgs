@@ -1,5 +1,7 @@
 package com.msgs.ndev.app.ui.screens
 
+import android.net.Uri
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -47,6 +49,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.msgs.ndev.app.data.AppSettings
@@ -59,16 +62,20 @@ import com.msgs.ndev.app.ui.theme.MessagesTheme
 import com.msgs.ndev.app.ui.theme.MessagesType
 import dev.liquiddroid.portable.rememberRuneBackdrop
 import dev.liquiddroid.portable.runeSource
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @Composable
 fun OnboardingScreens(
     settings: AppSettings,
     repository: MessagesRepository,
     onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit,
+    onPersistProfilePhoto: (Uri) -> String?,
     onRequestPermissions: () -> Unit,
     onFinish: () -> Unit,
 ) {
+    val context = LocalContext.current
     val colors = MessagesTheme.colors
     val scope = rememberCoroutineScope()
     val pager = rememberPagerState(pageCount = { 4 })
@@ -76,7 +83,14 @@ fun OnboardingScreens(
     var nameDraft by remember(settings.profileName) { mutableStateOf(settings.profileName) }
     val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) {
-            onUpdateSettings { it.copy(profilePhotoUri = uri.toString()) }
+            scope.launch {
+                val saved = withContext(Dispatchers.IO) { onPersistProfilePhoto(uri) }
+                if (saved != null) {
+                    onUpdateSettings { it.copy(profilePhotoUri = saved) }
+                } else {
+                    Toast.makeText(context, "Couldn't save profile picture", Toast.LENGTH_SHORT).show()
+                }
+            }
         }
     }
 

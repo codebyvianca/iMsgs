@@ -3,6 +3,7 @@ package com.msgs.ndev.app.ui.screens
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -18,18 +19,28 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.ViewSidebar
@@ -38,22 +49,28 @@ import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.DarkMode
+import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.DoneAll
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Notifications
+import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.ScreenRotation
 import androidx.compose.material.icons.rounded.SlowMotionVideo
 import androidx.compose.material.icons.rounded.Sms
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -62,9 +79,18 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.msgs.ndev.app.BuildConfig
 import com.msgs.ndev.app.data.AppIconChoice
 import com.msgs.ndev.app.data.AppSettings
 import com.msgs.ndev.app.data.BarLayout
@@ -75,238 +101,385 @@ import com.msgs.ndev.app.data.ThemeModePref
 import com.msgs.ndev.app.ui.glass.AvatarView
 import com.msgs.ndev.app.ui.glass.GlassIconButton
 import com.msgs.ndev.app.ui.glass.IosToggleSwitch
+import com.msgs.ndev.app.ui.glass.glassShadow
 import com.msgs.ndev.app.ui.glass.topBlur
 import com.msgs.ndev.app.ui.theme.MessagesTheme
 import com.msgs.ndev.app.ui.theme.MessagesType
 import dev.liquiddroid.portable.rememberRuneBackdrop
 import dev.liquiddroid.portable.runeSource
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
     settings: AppSettings,
     repository: MessagesRepository,
     onUpdate: ((AppSettings) -> AppSettings) -> Unit,
+    onPersistProfilePhoto: (Uri) -> String?,
+    onClearProfilePhoto: () -> Unit,
     onReplayWelcome: () -> Unit,
     onBack: () -> Unit,
 ) {
     val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
     val colors = MessagesTheme.colors
     val scope = rememberCoroutineScope()
     val backdrop = rememberRuneBackdrop()
-    val isDefault = remember { repository.isDefaultSmsApp() }
+
+    var isDefault by remember { mutableStateOf(repository.isDefaultSmsApp()) }
+    var canBlock by remember { mutableStateOf(false) }
     var showBlocked by remember { mutableStateOf(false) }
     var blockedNumbers by remember { mutableStateOf<List<String>>(emptyList()) }
-    var canBlock by remember { mutableStateOf(false) }
+    var newBlockInput by remember { mutableStateOf("") }
+    var showEditName by remember { mutableStateOf(false) }
+    var nameDraft by remember(settings.profileName) { mutableStateOf(settings.profileName) }
+    var tintDraft by remember(settings.liquidGlassTint) { mutableFloatStateOf(settings.liquidGlassTint) }
+
+    val roleLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        isDefault = repository.isDefaultSmsApp()
+        scope.launch { canBlock = repository.canBlock() }
+    }
+
     val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-        if (uri != null) onUpdate { it.copy(profilePhotoUri = uri.toString()) }
+        if (uri != null) {
+            scope.launch {
+                val saved = withContext(Dispatchers.IO) { onPersistProfilePhoto(uri) }
+                if (saved != null) {
+                    onUpdate { it.copy(profilePhotoUri = saved) }
+                } else {
+                    Toast.makeText(context, "Couldn't save profile picture", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+    }
+
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                isDefault = repository.isDefaultSmsApp()
+                scope.launch {
+                    canBlock = repository.canBlock()
+                    if (showBlocked && canBlock) blockedNumbers = repository.getBlockedNumbers()
+                }
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
     LaunchedEffect(showBlocked) {
         if (showBlocked) {
             canBlock = repository.canBlock()
-            blockedNumbers = if (canBlock) repository.getBlockedNumbers() else emptyList()
+            blockedNumbers = if (canBlock) {
+                runCatching { repository.getBlockedNumbers() }.getOrDefault(emptyList())
+            } else {
+                emptyList()
+            }
         }
     }
 
-    BackHandler(enabled = showBlocked) { showBlocked = false }
+    BackHandler(enabled = showBlocked || showEditName) {
+        when {
+            showEditName -> showEditName = false
+            showBlocked -> showBlocked = false
+        }
+    }
+
+    val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val headerClearance = statusTop + 66.dp
 
     Box(modifier = Modifier.fillMaxSize().background(colors.groupedBackground)) {
-        LazyColumn(
+        Box(
             modifier = Modifier
                 .fillMaxSize()
                 .runeSource(backdrop)
-                .topBlur(80.dp, colors.barBackdrop, colors.separator, soft = true),
-            contentPadding = PaddingValues(top = 88.dp, bottom = 48.dp, start = 16.dp, end = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(18.dp),
+                .topBlur(headerClearance + 8.dp, colors.barBackdrop, colors.separator, soft = true),
+            contentAlignment = Alignment.TopCenter,
         ) {
-            item {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(20.dp))
-                        .background(colors.cardBackground)
-                        .clickable {
-                            photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxHeight()
+                    .widthIn(max = 620.dp)
+                    .fillMaxWidth()
+                    .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal)),
+                contentPadding = PaddingValues(top = headerClearance, bottom = navBottom + 36.dp, start = 16.dp, end = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(18.dp),
+            ) {
+                item {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(20.dp))
+                            .background(colors.cardBackground)
+                            .border(0.5.dp, colors.separator, RoundedCornerShape(20.dp)),
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                                }
+                                .padding(16.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            AvatarView(
+                                name = settings.profileName.ifBlank { "Me" },
+                                photoUri = settings.profilePhotoUri,
+                                repository = repository,
+                                size = 56.dp,
+                                tintBackground = colors.accentContainer,
+                                tintForeground = colors.accent,
+                            )
+                            Spacer(Modifier.width(14.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(settings.profileName.ifBlank { "Your profile" }, color = colors.label, style = MessagesType.headline, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text("Tap avatar to change photo", color = colors.secondaryLabel, style = MessagesType.footnote)
+                            }
+                            Icon(Icons.Rounded.PhotoCamera, contentDescription = "Change photo", tint = colors.accent, modifier = Modifier.size(20.dp))
                         }
-                        .padding(16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    AvatarView(
-                        name = settings.profileName.ifBlank { "Me" },
-                        photoUri = settings.profilePhotoUri,
-                        repository = repository,
-                        size = 56.dp,
-                        tintBackground = colors.accentContainer,
-                        tintForeground = colors.accent,
-                    )
-                    Spacer(Modifier.width(14.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(settings.profileName.ifBlank { "Your profile" }, color = colors.label, style = MessagesType.headline)
-                        Text("Tap to change profile picture", color = colors.secondaryLabel, style = MessagesType.footnote)
+                        HairlineDivider()
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            TextButton(onClick = {
+                                nameDraft = settings.profileName
+                                showEditName = true
+                            }) {
+                                Icon(Icons.Rounded.Edit, contentDescription = null, tint = colors.accent, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text(if (settings.profileName.isBlank()) "Set name" else "Edit name", color = colors.accent, style = MessagesType.caption)
+                            }
+                            if (settings.profilePhotoUri != null) {
+                                TextButton(onClick = {
+                                    onClearProfilePhoto()
+                                    Toast.makeText(context, "Profile photo removed", Toast.LENGTH_SHORT).show()
+                                }) {
+                                    Icon(Icons.Rounded.DeleteOutline, contentDescription = null, tint = colors.destructive, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(6.dp))
+                                    Text("Remove photo", color = colors.destructive, style = MessagesType.caption)
+                                }
+                            }
+                        }
                     }
-                    Icon(Icons.Rounded.PhotoCamera, contentDescription = null, tint = colors.accent, modifier = Modifier.size(20.dp))
                 }
-            }
 
-            item {
-                SettingsGroup("GLASS & LOOK") {
-                    SegmentRow(
-                        icon = Icons.Rounded.AutoAwesome,
-                        title = "Glass style",
-                        options = GlassStyle.entries,
-                        selected = settings.glassStyle,
-                        label = { it.label },
-                        onSelect = { style -> onUpdate { it.copy(glassStyle = style) } },
-                    )
-                    HairlineDivider()
-                    Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
-                            Text("Glass tint (Clear ↔ Tinted)", color = colors.label, style = MessagesType.callout)
-                            Text("${(settings.liquidGlassTint * 100).toInt()}%", color = colors.secondaryLabel, style = MessagesType.footnote)
+                item {
+                    SettingsGroup("GLASS & LOOK") {
+                        SegmentRow(
+                            icon = Icons.Rounded.AutoAwesome,
+                            title = "Glass style",
+                            subtitle = settings.glassStyle.subtitle,
+                            options = GlassStyle.entries,
+                            selected = settings.glassStyle,
+                            label = { it.label },
+                            onSelect = { style -> onUpdate { it.copy(glassStyle = style) } },
+                        )
+                        HairlineDivider()
+                        Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Text("Glass tint (Clear ↔ Tinted)", color = colors.label, style = MessagesType.callout)
+                                Text("${(tintDraft * 100).toInt()}%", color = colors.secondaryLabel, style = MessagesType.footnote)
+                            }
+                            Spacer(Modifier.height(6.dp))
+                            Slider(
+                                value = tintDraft,
+                                onValueChange = { tintDraft = it },
+                                onValueChangeFinished = {
+                                    val clamped = tintDraft.coerceIn(0f, 1f)
+                                    onUpdate { it.copy(liquidGlassTint = clamped) }
+                                },
+                                thumb = {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(24.dp)
+                                            .glassShadow(CircleShape, blur = 5.dp, alpha = 0.22f, drop = 1.dp)
+                                            .clip(CircleShape)
+                                            .background(Color.White)
+                                            .border(0.5.dp, colors.separator, CircleShape),
+                                    )
+                                },
+                                track = { sliderState ->
+                                    SliderDefaults.Track(
+                                        sliderState = sliderState,
+                                        drawStopIndicator = null,
+                                        thumbTrackGapSize = 0.dp,
+                                        modifier = Modifier.height(6.dp),
+                                        colors = SliderDefaults.colors(
+                                            activeTrackColor = colors.accent,
+                                            inactiveTrackColor = colors.tertiaryBackground,
+                                        ),
+                                    )
+                                },
+                            )
                         }
-                        Slider(
-                            value = settings.liquidGlassTint,
-                            onValueChange = { v -> onUpdate { it.copy(liquidGlassTint = v) } },
-                            colors = SliderDefaults.colors(
-                                thumbColor = colors.accent,
-                                activeTrackColor = colors.accent,
-                                inactiveTrackColor = colors.tertiaryBackground,
-                            ),
+                        HairlineDivider()
+                        SegmentRow(
+                            icon = Icons.Rounded.DarkMode,
+                            title = "Sage + Cream mode",
+                            options = ThemeModePref.entries,
+                            selected = settings.themeMode,
+                            label = { it.label },
+                            onSelect = { m -> onUpdate { it.copy(themeMode = m) } },
+                        )
+                        HairlineDivider()
+                        ToggleRow(Icons.Rounded.SlowMotionVideo, "Reduce motion", "Crossfades instead of springs & bends", settings.reduceMotion) {
+                            onUpdate { s -> s.copy(reduceMotion = it) }
+                        }
+                    }
+                }
+
+                item {
+                    SettingsGroup("LAYOUT") {
+                        SegmentRow(
+                            icon = Icons.Rounded.PhoneAndroid,
+                            title = "Portrait toolbar",
+                            options = BarLayout.entries,
+                            selected = settings.barLayout,
+                            label = { it.label },
+                            onSelect = { l -> onUpdate { it.copy(barLayout = l) } },
+                        )
+                        HairlineDivider()
+                        SegmentRow(
+                            icon = Icons.Rounded.ScreenRotation,
+                            title = "Landscape layout",
+                            options = LandscapeLayout.entries,
+                            selected = settings.landscapeLayout,
+                            label = { if (it == LandscapeLayout.VERTICAL) "Vertical" else it.label },
+                            onSelect = { l -> onUpdate { it.copy(landscapeLayout = l) } },
+                        )
+                        HairlineDivider()
+                        ToggleRow(Icons.AutoMirrored.Rounded.ViewSidebar, "Landscape sidebar", "Show folders & profile beside chats", settings.showSidebarInLandscape) {
+                            onUpdate { s -> s.copy(showSidebarInLandscape = it) }
+                        }
+                    }
+                }
+
+                item {
+                    SettingsGroup("APP ICON") {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(16.dp),
+                            horizontalArrangement = Arrangement.SpaceEvenly,
+                        ) {
+                            AppIconChoice.entries.forEach { choice ->
+                                val selected = choice == settings.appIcon
+                                val swatch = when (choice) {
+                                    AppIconChoice.DEFAULT -> Color(0xFF4B6850)
+                                    AppIconChoice.DARK -> Color(0xFF1A221A)
+                                    AppIconChoice.CLEAR -> Color(0xFFEDE8DB)
+                                    AppIconChoice.MINT -> Color(0xFF6B8F71)
+                                }
+                                val checkColor = if (choice == AppIconChoice.CLEAR) Color(0xFF1C2430) else Color.White
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    modifier = Modifier
+                                        .clickable(role = Role.RadioButton) {
+                                            if (!selected) {
+                                                onUpdate { it.copy(appIcon = choice) }
+                                                Toast.makeText(context, "Icon set to ${choice.label}", Toast.LENGTH_SHORT).show()
+                                            }
+                                        }
+                                        .semantics { this.selected = selected },
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(58.dp)
+                                            .clip(RoundedCornerShape(17.dp))
+                                            .border(
+                                                width = if (selected) 2.dp else 0.dp,
+                                                color = if (selected) colors.label else Color.Transparent,
+                                                shape = RoundedCornerShape(17.dp),
+                                            )
+                                            .padding(4.dp)
+                                            .clip(RoundedCornerShape(13.dp))
+                                            .background(swatch)
+                                            .border(0.75.dp, colors.separator, RoundedCornerShape(13.dp)),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        if (selected) {
+                                            Icon(Icons.Rounded.Check, contentDescription = null, tint = checkColor, modifier = Modifier.size(22.dp))
+                                        }
+                                    }
+                                    Spacer(Modifier.height(6.dp))
+                                    Text(choice.label, color = colors.label, style = MessagesType.caption)
+                                }
+                            }
+                        }
+                    }
+                }
+
+                item {
+                    SettingsGroup("MESSAGES") {
+                        ActionRow(
+                            icon = Icons.Rounded.Sms,
+                            title = "Default SMS app",
+                            subtitle = if (isDefault) "Active" else "Needed for background receiving",
+                            onClick = {
+                                val intent = repository.requestDefaultSmsIntent()
+                                if (intent != null) {
+                                    runCatching { roleLauncher.launch(intent) }
+                                        .onFailure {
+                                            Toast.makeText(context, "Couldn't open default SMS settings", Toast.LENGTH_SHORT).show()
+                                        }
+                                } else if (isDefault) {
+                                    Toast.makeText(context, "Messages is already your default SMS app", Toast.LENGTH_SHORT).show()
+                                } else {
+                                    Toast.makeText(context, "Default SMS selection isn't available here", Toast.LENGTH_SHORT).show()
+                                }
+                            },
+                        )
+                        HairlineDivider()
+                        ToggleRow(Icons.Rounded.DoneAll, "Delivery reports", "Show Delivered under sent texts", settings.deliveryReports) {
+                            onUpdate { s -> s.copy(deliveryReports = it) }
+                        }
+                        HairlineDivider()
+                        ActionRow(
+                            icon = Icons.Rounded.Block,
+                            title = "Blocked numbers",
+                            subtitle = "Manage system blocked senders",
+                            onClick = { showBlocked = true },
+                        )
+                        HairlineDivider()
+                        ActionRow(
+                            icon = Icons.Rounded.Notifications,
+                            title = "Notifications",
+                            subtitle = "Sounds, quick reply & OTP action",
+                            onClick = {
+                                val notifIntent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                                    .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                                val fallbackIntent = Intent(
+                                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                    Uri.parse("package:${context.packageName}"),
+                                )
+                                runCatching { context.startActivity(notifIntent) }
+                                    .onFailure { runCatching { context.startActivity(fallbackIntent) } }
+                            },
+                        )
+                        HairlineDivider()
+                        ActionRow(
+                            icon = Icons.Rounded.RestartAlt,
+                            title = "Replay welcome screens",
+                            subtitle = "Walk through onboarding again",
+                            onClick = onReplayWelcome,
                         )
                     }
-                    HairlineDivider()
-                    SegmentRow(
-                        icon = Icons.Rounded.DarkMode,
-                        title = "Sage + Cream mode",
-                        options = ThemeModePref.entries,
-                        selected = settings.themeMode,
-                        label = { it.label },
-                        onSelect = { m -> onUpdate { it.copy(themeMode = m) } },
-                    )
-                    HairlineDivider()
-                    ToggleRow(Icons.Rounded.SlowMotionVideo, "Reduce motion", "Crossfades instead of springs & bends", settings.reduceMotion) {
-                        onUpdate { s -> s.copy(reduceMotion = it) }
-                    }
                 }
-            }
 
-            item {
-                SettingsGroup("LAYOUT") {
-                    SegmentRow(
-                        icon = Icons.Rounded.ScreenRotation,
-                        title = "Portrait toolbar",
-                        options = BarLayout.entries,
-                        selected = settings.barLayout,
-                        label = { it.label },
-                        onSelect = { l -> onUpdate { it.copy(barLayout = l) } },
-                    )
-                    HairlineDivider()
-                    SegmentRow(
-                        icon = Icons.Rounded.ScreenRotation,
-                        title = "Landscape layout",
-                        options = LandscapeLayout.entries,
-                        selected = settings.landscapeLayout,
-                        label = { if (it == LandscapeLayout.VERTICAL) "Vertical" else it.label },
-                        onSelect = { l -> onUpdate { it.copy(landscapeLayout = l) } },
-                    )
-                    HairlineDivider()
-                    ToggleRow(Icons.AutoMirrored.Rounded.ViewSidebar, "Landscape sidebar", "Show folders & profile beside chats", settings.showSidebarInLandscape) {
-                        onUpdate { s -> s.copy(showSidebarInLandscape = it) }
-                    }
-                }
-            }
-
-            item {
-                SettingsGroup("APP ICON") {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(16.dp),
-                        horizontalArrangement = Arrangement.SpaceEvenly,
-                    ) {
-                        AppIconChoice.entries.forEach { choice ->
-                            val selected = choice == settings.appIcon
-                            val swatch = when (choice) {
-                                AppIconChoice.DEFAULT -> Color(0xFF4B6850)
-                                AppIconChoice.DARK -> Color(0xFF1A221A)
-                                AppIconChoice.CLEAR -> Color(0xFFEDE8DB)
-                                AppIconChoice.MINT -> Color(0xFF6B8F71)
-                            }
-                            val checkColor = if (choice == AppIconChoice.CLEAR) Color(0xFF1C2430) else Color.White
-                            Column(
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                modifier = Modifier.clickable { onUpdate { it.copy(appIcon = choice) } },
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(52.dp)
-                                        .clip(RoundedCornerShape(14.dp))
-                                        .background(swatch)
-                                        .border(
-                                            width = if (selected) 2.5.dp else 0.75.dp,
-                                            color = if (selected) colors.accent else colors.separator,
-                                            shape = RoundedCornerShape(14.dp),
-                                        ),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    if (selected) {
-                                        Icon(Icons.Rounded.Check, contentDescription = null, tint = checkColor, modifier = Modifier.size(22.dp))
-                                    }
-                                }
-                                Spacer(Modifier.height(6.dp))
-                                Text(choice.label, color = colors.label, style = MessagesType.caption)
-                            }
-                        }
-                    }
-                }
-            }
-
-            item {
-                SettingsGroup("MESSAGES") {
-                    ActionRow(
-                        icon = Icons.Rounded.Sms,
-                        title = "Default SMS app",
-                        subtitle = if (isDefault) "Active" else "Needed for background receiving",
-                        onClick = { repository.requestDefaultSmsIntent()?.let(context::startActivity) },
-                    )
-                    HairlineDivider()
-                    ToggleRow(Icons.Rounded.DoneAll, "Delivery reports", "Show Delivered under sent texts", settings.deliveryReports) {
-                        onUpdate { s -> s.copy(deliveryReports = it) }
-                    }
-                    HairlineDivider()
-                    ActionRow(
-                        icon = Icons.Rounded.Block,
-                        title = "Blocked numbers",
-                        subtitle = "Manage system blocked senders",
-                        onClick = { showBlocked = true },
-                    )
-                    HairlineDivider()
-                    ActionRow(
-                        icon = Icons.Rounded.Notifications,
-                        title = "Notifications",
-                        subtitle = "Sounds, quick reply & OTP action",
-                        onClick = {
-                            context.startActivity(
-                                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}")),
-                            )
-                        },
-                    )
-                    HairlineDivider()
-                    ActionRow(
-                        icon = Icons.Rounded.RestartAlt,
-                        title = "Replay welcome screens",
-                        subtitle = "Walk through onboarding again",
-                        onClick = onReplayWelcome,
+                item {
+                    Text(
+                        "Messages ${BuildConfig.VERSION_NAME} · Kotlin + Compose\nGlass optics & motion adapted from safari-for-android, LiquidDroid (Apache 2.0), Glasmio (Apache 2.0), and Google Sans Flex (OFL 1.1).",
+                        color = colors.secondaryLabel,
+                        style = MessagesType.caption,
+                        modifier = Modifier.padding(horizontal = 8.dp),
                     )
                 }
-            }
-
-            item {
-                Text(
-                    "Messages 2.0 Native · Kotlin + Compose\nGlass optics & motion adapted from safari-for-android, LiquidDroid (Apache 2.0), Glasmio (Apache 2.0), and Google Sans Flex (OFL 1.1).",
-                    color = colors.secondaryLabel,
-                    style = MessagesType.caption,
-                    modifier = Modifier.padding(horizontal = 8.dp).windowInsetsPadding(WindowInsets.navigationBars),
-                )
             }
         }
 
@@ -323,37 +496,134 @@ fun SettingsScreen(
             Text("Settings", color = colors.label, style = MessagesType.title1)
         }
 
+        if (showEditName) {
+            AlertDialog(
+                onDismissRequest = { showEditName = false },
+                containerColor = colors.cardBackground,
+                title = { Text("Profile name", color = colors.label, style = MessagesType.headline) },
+                text = {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(colors.tertiaryBackground)
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                    ) {
+                        if (nameDraft.isEmpty()) {
+                            Text("Your name", color = colors.secondaryLabel, style = MessagesType.body)
+                        }
+                        BasicTextField(
+                            value = nameDraft,
+                            onValueChange = { nameDraft = it },
+                            singleLine = true,
+                            textStyle = MessagesType.body.copy(color = colors.label),
+                            cursorBrush = SolidColor(colors.accent),
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showEditName = false }) { Text("Cancel", color = colors.secondaryLabel) }
+                },
+                confirmButton = {
+                    TextButton(onClick = {
+                        onUpdate { it.copy(profileName = nameDraft.trim()) }
+                        showEditName = false
+                    }) { Text("Save", color = colors.accent) }
+                },
+            )
+        }
+
         if (showBlocked) {
             AlertDialog(
                 onDismissRequest = { showBlocked = false },
                 containerColor = colors.cardBackground,
                 title = { Text("Blocked numbers", color = colors.label, style = MessagesType.headline) },
                 text = {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        when {
-                            !canBlock -> Text(
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        if (!canBlock) {
+                            Text(
                                 "Set Messages as your default SMS app to manage the shared system block list.",
                                 color = colors.secondaryLabel,
                                 style = MessagesType.subheadline,
                             )
-                            blockedNumbers.isEmpty() -> Text(
-                                "No blocked numbers.",
-                                color = colors.secondaryLabel,
-                                style = MessagesType.subheadline,
-                            )
-                            else -> blockedNumbers.forEach { number ->
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween,
+                        } else {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(colors.tertiaryBackground)
+                                        .padding(horizontal = 12.dp, vertical = 10.dp),
                                 ) {
-                                    Text(number, color = colors.label, style = MessagesType.callout)
-                                    TextButton(onClick = {
+                                    if (newBlockInput.isEmpty()) {
+                                        Text("Add number", color = colors.secondaryLabel, style = MessagesType.subheadline)
+                                    }
+                                    BasicTextField(
+                                        value = newBlockInput,
+                                        onValueChange = { newBlockInput = it },
+                                        singleLine = true,
+                                        textStyle = MessagesType.subheadline.copy(color = colors.label),
+                                        cursorBrush = SolidColor(colors.accent),
+                                        modifier = Modifier.fillMaxWidth(),
+                                    )
+                                }
+                                TextButton(
+                                    enabled = newBlockInput.isNotBlank(),
+                                    onClick = {
+                                        val candidate = newBlockInput.trim()
                                         scope.launch {
-                                            repository.unblockNumber(number)
-                                            blockedNumbers = repository.getBlockedNumbers()
+                                            runCatching {
+                                                repository.blockNumber(candidate)
+                                                blockedNumbers = repository.getBlockedNumbers()
+                                                newBlockInput = ""
+                                            }.onFailure {
+                                                Toast.makeText(context, "Couldn't block number", Toast.LENGTH_SHORT).show()
+                                            }
                                         }
-                                    }) { Text("Unblock", color = colors.accent) }
+                                    },
+                                ) { Text("Block", color = if (newBlockInput.isNotBlank()) colors.accent else colors.tertiaryLabel) }
+                            }
+                            if (blockedNumbers.isEmpty()) {
+                                Text("No blocked numbers.", color = colors.secondaryLabel, style = MessagesType.subheadline)
+                            } else {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .heightIn(max = 260.dp)
+                                        .verticalScroll(rememberScrollState()),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
+                                    blockedNumbers.forEach { number ->
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                        ) {
+                                            Text(
+                                                number,
+                                                color = colors.label,
+                                                style = MessagesType.callout,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                                modifier = Modifier.weight(1f),
+                                            )
+                                            TextButton(onClick = {
+                                                scope.launch {
+                                                    runCatching {
+                                                        repository.unblockNumber(number)
+                                                        blockedNumbers = repository.getBlockedNumbers()
+                                                    }.onFailure {
+                                                        Toast.makeText(context, "Couldn't unblock number", Toast.LENGTH_SHORT).show()
+                                                    }
+                                                }
+                                            }) { Text("Unblock", color = colors.accent) }
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -403,7 +673,7 @@ private fun HairlineDivider() {
 private fun ToggleRow(icon: ImageVector, title: String, subtitle: String, checked: Boolean, onChange: (Boolean) -> Unit) {
     val colors = MessagesTheme.colors
     Row(
-        modifier = Modifier.fillMaxWidth().clickable { onChange(!checked) }.padding(horizontal = 16.dp, vertical = 10.dp),
+        modifier = Modifier.fillMaxWidth().clickable(role = Role.Switch) { onChange(!checked) }.padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         IconBadge(icon)
@@ -421,7 +691,7 @@ private fun ToggleRow(icon: ImageVector, title: String, subtitle: String, checke
 private fun ActionRow(icon: ImageVector, title: String, subtitle: String, onClick: () -> Unit) {
     val colors = MessagesTheme.colors
     Row(
-        modifier = Modifier.fillMaxWidth().clickable { onClick() }.padding(horizontal = 16.dp, vertical = 12.dp),
+        modifier = Modifier.fillMaxWidth().clickable(role = Role.Button) { onClick() }.padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         IconBadge(icon)
@@ -442,6 +712,7 @@ private fun <T> SegmentRow(
     selected: T,
     label: (T) -> String,
     onSelect: (T) -> Unit,
+    subtitle: String? = null,
 ) {
     val colors = MessagesTheme.colors
     Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
@@ -466,8 +737,9 @@ private fun <T> SegmentRow(
                         .weight(1f)
                         .clip(RoundedCornerShape(9.dp))
                         .background(if (active) colors.cardBackground else Color.Transparent)
-                        .clickable { onSelect(option) }
-                        .padding(vertical = 8.dp),
+                        .clickable(role = Role.Tab) { onSelect(option) }
+                        .semantics { this.selected = active }
+                        .padding(horizontal = 4.dp, vertical = 8.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
@@ -475,9 +747,14 @@ private fun <T> SegmentRow(
                         color = if (active) colors.label else colors.secondaryLabel,
                         style = MessagesType.caption,
                         maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
+        }
+        if (subtitle != null) {
+            Spacer(Modifier.height(6.dp))
+            Text(subtitle, color = colors.secondaryLabel, style = MessagesType.caption)
         }
     }
 }

@@ -28,7 +28,7 @@ enum class ThemeModePref(val label: String) {
 }
 
 enum class AppIconChoice(val label: String, val aliasName: String) {
-    DEFAULT("Blue", ".IconDefault"),
+    DEFAULT("Sage", ".IconDefault"),
     DARK("Obsidian", ".IconDark"),
     CLEAR("Glass", ".IconClear"),
     MINT("Mint", ".IconMint"),

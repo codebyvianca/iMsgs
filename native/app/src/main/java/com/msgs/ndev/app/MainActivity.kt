@@ -22,6 +22,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.core.content.ContextCompat
 import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 import androidx.compose.ui.graphics.toArgb
@@ -133,6 +134,7 @@ class MainActivity : ComponentActivity() {
             ) {
                 val dark = MessagesTheme.colors.isDark
                 val view = LocalView.current
+                val orientation = LocalConfiguration.current.orientation
                 val barTint = statusTint?.copy(alpha = if (dark) 0.18f else 0.10f)?.toArgb()
                     ?: android.graphics.Color.TRANSPARENT
                 SideEffect {
@@ -140,7 +142,7 @@ class MainActivity : ComponentActivity() {
                     controller.isAppearanceLightStatusBars = !dark
                     controller.isAppearanceLightNavigationBars = !dark
                 }
-                LaunchedEffect(dark, barTint) {
+                LaunchedEffect(dark, barTint, orientation) {
                     enableEdgeToEdge(
                         statusBarStyle = if (dark) SystemBarStyle.dark(barTint) else SystemBarStyle.light(barTint, barTint),
                         navigationBarStyle = if (dark) {
@@ -156,6 +158,7 @@ class MainActivity : ComponentActivity() {
                         settings = settings,
                         repository = repository,
                         onUpdateSettings = settingsStore::update,
+                        onPersistProfilePhoto = settingsStore::persistProfilePhoto,
                         onRequestPermissions = { requestRuntimePermissions() },
                         onFinish = {
                             settingsStore.update { it.copy(onboardingDone = true) }
@@ -167,6 +170,8 @@ class MainActivity : ComponentActivity() {
                         settings = settings,
                         repository = repository,
                         onUpdate = settingsStore::update,
+                        onPersistProfilePhoto = settingsStore::persistProfilePhoto,
+                        onClearProfilePhoto = settingsStore::clearProfilePhoto,
                         onReplayWelcome = {
                             showSettings = false
                             settingsStore.update { it.copy(onboardingDone = false) }

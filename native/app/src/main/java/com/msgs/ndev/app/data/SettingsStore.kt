@@ -3,11 +3,13 @@ package com.msgs.ndev.app.data
 import android.content.ComponentName
 import android.content.Context
 import android.content.pm.PackageManager
+import android.net.Uri
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import java.io.File
 
 class SettingsStore(private val context: Context) {
     private val prefs = context.getSharedPreferences("messages_native_settings", Context.MODE_PRIVATE)
@@ -62,13 +64,41 @@ class SettingsStore(private val context: Context) {
         }
     }
 
-    /** Switches the enabled launcher `<activity-alias>` without killing the active session immediately. */
+    /**
+     * Copies a transient Photo Picker URI into app-private storage so it survives process restarts
+     * and permission expiry. Uses a timestamped filename so Compose invalidates the cached avatar.
+     */
+    fun persistProfilePhoto(sourceUri: Uri): String? {
+        return runCatching {
+            val dir = File(context.filesDir, "profile").apply { mkdirs() }
+            val dest = File(dir, "avatar_${System.currentTimeMillis()}.jpg")
+            context.contentResolver.openInputStream(sourceUri)?.use { input ->
+                dest.outputStream().use { output -> input.copyTo(output) }
+            } ?: return null
+            deleteOldProfilePhotos(keep = dest)
+            Uri.fromFile(dest).toString()
+        }.getOrNull()
+    }
+
+    fun clearProfilePhoto() {
+        deleteOldProfilePhotos(keep = null)
+        update { it.copy(profilePhotoUri = null) }
+    }
+
+    private fun deleteOldProfilePhotos(keep: File?) {
+        val dir = File(context.filesDir, "profile")
+        dir.listFiles()?.forEach { f ->
+            if (keep == null || f.absolutePath != keep.absolutePath) f.delete()
+        }
+    }
+
+    /** Switches launcher aliases enabling [choice] before disabling the others so the icon never disappears. */
     private fun applyLauncherIcon(choice: AppIconChoice) {
         val pm = context.packageManager
         val pkg = context.packageName
-        AppIconChoice.entries.forEach { entry ->
+        iconAliasOrder(choice).forEach { (entry, enabled) ->
             val component = ComponentName(pkg, "$pkg${entry.aliasName}")
-            val state = if (entry == choice) {
+            val state = if (enabled) {
                 PackageManager.COMPONENT_ENABLED_STATE_ENABLED
             } else {
                 PackageManager.COMPONENT_ENABLED_STATE_DISABLED
@@ -77,6 +107,11 @@ class SettingsStore(private val context: Context) {
                 pm.setComponentEnabledSetting(component, state, PackageManager.DONT_KILL_APP)
             }
         }
+    }
+
+    companion object {
+        fun iconAliasOrder(selected: AppIconChoice): List<Pair<AppIconChoice, Boolean>> =
+            listOf(selected to true) + AppIconChoice.entries.filter { it != selected }.map { it to false }
     }
 
     fun loadAllThreadPrefs(): Map<String, ThreadPrefs> {
