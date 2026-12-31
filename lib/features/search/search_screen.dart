@@ -47,9 +47,9 @@ class _SearchScreenState extends State<SearchScreen> {
                 t.lastMessage.toLowerCase().contains(term);
           }).toList();
 
-    return Material(
-      color: context.colors.surface,
-      child: Column(
+    return Scaffold(
+      backgroundColor: context.colors.surface,
+      body: Column(
         children: [
           Padding(
             padding: EdgeInsets.fromLTRB(16, top + 12, 16, 8),
@@ -93,30 +93,35 @@ class _Hint extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(32, 0, 32, 80),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            SpringIn(
-              rotate: false,
-              child: ShapeBox(
-                size: 80,
-                shape: Shapes.circle,
-                color: c.surfaceContainerHigh,
-                child: Icon(icon, size: 36, color: c.onSurfaceVariant),
-              ),
+    return LayoutBuilder(
+      builder: (context, constraints) => SingleChildScrollView(
+        padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 24),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minHeight: (constraints.maxHeight - 48).clamp(0, double.infinity)),
+          child: Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                SpringIn(
+                  rotate: false,
+                  child: ShapeBox(
+                    size: 72,
+                    shape: Shapes.circle,
+                    color: c.surfaceContainerHigh,
+                    child: Icon(icon, size: 32, color: c.onSurfaceVariant),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Text(title, style: context.type.headlineSmallEmphasized.copyWith(color: c.onSurface)),
+                const SizedBox(height: 6),
+                Text(
+                  body,
+                  textAlign: TextAlign.center,
+                  style: context.text.bodyLarge?.copyWith(color: c.onSurfaceVariant),
+                ),
+              ],
             ),
-            const SizedBox(height: 20),
-            Text(title, style: context.type.headlineSmallEmphasized.copyWith(color: c.onSurface)),
-            const SizedBox(height: 6),
-            Text(
-              body,
-              textAlign: TextAlign.center,
-              style: context.text.bodyLarge?.copyWith(color: c.onSurfaceVariant),
-            ),
-          ],
+          ),
         ),
       ),
     );
