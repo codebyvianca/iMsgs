@@ -29,8 +29,16 @@ ShapeDecoration glassDecoration(
       begin: Alignment.topLeft,
       end: Alignment.bottomRight,
       colors: dark
-          ? [tint.withValues(alpha: a * .94 / .88), tint.withValues(alpha: a), tint.withValues(alpha: a * .84 / .88)]
-          : [tint.withValues(alpha: a * .96 / .88), tint.withValues(alpha: a), tint.withValues(alpha: a * .82 / .88)],
+          ? [
+              tint.withValues(alpha: (a * .94 / .88).clamp(0.0, 1.0)),
+              tint.withValues(alpha: a.clamp(0.0, 1.0)),
+              tint.withValues(alpha: (a * .84 / .88).clamp(0.0, 1.0)),
+            ]
+          : [
+              tint.withValues(alpha: (a * .96 / .88).clamp(0.0, 1.0)),
+              tint.withValues(alpha: a.clamp(0.0, 1.0)),
+              tint.withValues(alpha: (a * .82 / .88).clamp(0.0, 1.0)),
+            ],
     ),
     shadows: [
       if (shadowElevation > 0) ...[
@@ -129,6 +137,25 @@ class _LuminousElasticState extends State<LuminousElastic> with TickerProviderSt
   Offset? _down;
   Offset? _rippleOrigin;
   bool _pressed = false;
+  bool _reduced = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final nextReduced = Motion.reduced(context);
+    if (nextReduced != _reduced) {
+      _reduced = nextReduced;
+      if (_reduced) {
+        _dx.value = 0;
+        _dy.value = 0;
+        _scale.value = 1;
+        _ripple.value = 1;
+        _touch = null;
+        _lastTouch = null;
+        _rippleOrigin = null;
+      }
+    }
+  }
 
   @override
   void dispose() {
@@ -144,11 +171,15 @@ class _LuminousElasticState extends State<LuminousElastic> with TickerProviderSt
   void _onDown(PointerDownEvent e) {
     if (!widget.enabled) return;
     _down = e.localPosition;
+    _pressed = true;
+    if (_reduced) {
+      _lum.animateTo(1, duration: const Duration(milliseconds: 100), curve: Curves.easeOut);
+      return;
+    }
     _rippleOrigin = e.localPosition;
     _ripple
       ..value = 0
       ..animateTo(1, curve: Curves.fastOutSlowIn);
-    _pressed = true;
     _scale.animateTo(.95, duration: const Duration(milliseconds: 90), curve: Curves.fastOutSlowIn);
     _lum.animateTo(1, duration: const Duration(milliseconds: 120), curve: Curves.fastOutSlowIn);
     _track(e.localPosition);
@@ -161,7 +192,7 @@ class _LuminousElasticState extends State<LuminousElastic> with TickerProviderSt
       _release();
       return;
     }
-    _track(e.localPosition);
+    if (!_reduced) _track(e.localPosition);
   }
 
   void _track(Offset pos) {
@@ -178,6 +209,10 @@ class _LuminousElasticState extends State<LuminousElastic> with TickerProviderSt
     if (!_pressed) return;
     _pressed = false;
     _touch = null;
+    if (_reduced) {
+      _lum.animateTo(0, duration: const Duration(milliseconds: 160), curve: Curves.easeOut);
+      return;
+    }
     _springTo(_dx, 0, Motion.pressRelease);
     _springTo(_dy, 0, Motion.pressRelease);
     _springTo(_scale, 1, _scaleRelease);
@@ -194,6 +229,24 @@ class _LuminousElasticState extends State<LuminousElastic> with TickerProviderSt
       animation: _all,
       child: widget.child,
       builder: (context, child) {
+        final painted = ClipPath(
+          clipper: ShapeBorderClipper(shape: widget.shape, textDirection: Directionality.of(context)),
+          child: CustomPaint(
+            foregroundPainter: _BloomPainter(
+              shape: widget.shape,
+              dark: dark,
+              primary: primary,
+              lum: _lum.value,
+              touch: _reduced ? null : (_touch ?? _lastTouch),
+              rippleOrigin: _reduced ? null : _rippleOrigin,
+              ripple: _reduced ? 1 : _ripple.value,
+              pressed: _pressed,
+              bloomScale: widget.bloomScale,
+            ),
+            child: child,
+          ),
+        );
+        if (_reduced) return painted;
         final dx = _dx.value, dy = _dy.value, s = _scale.value;
         final sx = s * (1 + widget.maxStretch * dx.abs() - 0.03 * dy.abs());
         final sy = s * (1 + widget.maxStretch * 1.06 * dy.abs() - 0.03 * dx.abs());
@@ -205,23 +258,7 @@ class _LuminousElasticState extends State<LuminousElastic> with TickerProviderSt
         return Transform(
           transform: m,
           alignment: Alignment(px * 2 - 1, py * 2 - 1),
-          child: ClipPath(
-            clipper: ShapeBorderClipper(shape: widget.shape, textDirection: Directionality.of(context)),
-            child: CustomPaint(
-              foregroundPainter: _BloomPainter(
-                shape: widget.shape,
-                dark: dark,
-                primary: primary,
-                lum: _lum.value,
-                touch: _touch ?? _lastTouch,
-                rippleOrigin: _rippleOrigin,
-                ripple: _ripple.value,
-                pressed: _pressed,
-                bloomScale: widget.bloomScale,
-              ),
-              child: child,
-            ),
-          ),
+          child: painted,
         );
       },
     );
@@ -278,13 +315,18 @@ class _BloomPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     if (size.isEmpty) return;
+    final rippleAlpha = (1 - ripple) * (pressed ? 1 : lum);
+    final drawBloom = lum > .01;
+    final drawRipple = ripple < 1 && rippleAlpha > .01 && rippleOrigin != null;
+    if (!drawBloom && !drawRipple) return;
+
     final rect = Offset.zero & size;
     final path = shape.getOuterPath(rect);
     final center = touch ?? size.center(Offset.zero);
     final centerColor = dark ? Colors.white.withValues(alpha: .48 * lum) : primary.withValues(alpha: .28 * lum);
     final outerColor = dark ? _darkOuter.withValues(alpha: .22 * lum) : primary.withValues(alpha: .11 * lum);
 
-    if (lum > .01) {
+    if (drawBloom) {
       final radius = (dark ? size.longestSide * .75 : size.shortestSide * 1.15 + size.longestSide * .22) * bloomScale;
       final shader = dark
           ? RadialGradient(colors: [centerColor, outerColor, Colors.transparent])
@@ -300,8 +342,7 @@ class _BloomPainter extends CustomPainter {
       canvas.drawPath(path, Paint()..shader = shader.createShader(Rect.fromCircle(center: center, radius: radius)));
     }
 
-    final rippleAlpha = (1 - ripple) * (pressed ? 1 : lum);
-    if (ripple < 1 && rippleAlpha > .01 && rippleOrigin != null) {
+    if (drawRipple) {
       final origin = Offset(rippleOrigin!.dx.clamp(0, size.width), rippleOrigin!.dy.clamp(0, size.height));
       final r = 12 + (size.longestSide * .9 - 12) * ripple;
       final c1 = (dark ? Colors.white : primary).withValues(alpha: (dark ? .48 : .28) * .85 * rippleAlpha);
@@ -317,7 +358,16 @@ class _BloomPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_BloomPainter old) => true;
+  bool shouldRepaint(_BloomPainter old) =>
+      old.shape != shape ||
+      old.dark != dark ||
+      old.primary != primary ||
+      old.lum != lum ||
+      old.touch != touch ||
+      old.rippleOrigin != rippleOrigin ||
+      old.ripple != ripple ||
+      old.pressed != pressed ||
+      old.bloomScale != bloomScale;
 }
 
 /// A frosted glass surface: the backdrop is blurred, then tinted with [glassDecoration].
@@ -346,25 +396,35 @@ class Glass extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final highContrast = MediaQuery.highContrastOf(context);
+    final solid = highContrast || blur <= 0;
+    final effectiveTint = solid ? tint.withValues(alpha: 1.0) : tint;
     final deco = glassDecoration(
       context,
       shape: shape,
-      tint: tint,
+      tint: effectiveTint,
       borderAlpha: borderAlpha,
       shadowElevation: shadowElevation,
       glow: glow,
+    );
+    final surfaceShape = highContrast && shape is OutlinedBorder
+        ? (shape as OutlinedBorder).copyWith(side: BorderSide(color: context.colors.outline, width: 1.5))
+        : deco.shape;
+    final surface = DecoratedBox(
+      decoration: ShapeDecoration(
+        shape: surfaceShape,
+        color: highContrast ? effectiveTint : null,
+        gradient: highContrast ? null : deco.gradient,
+      ),
+      child: child,
     );
     return DecoratedBox(
       decoration: ShapeDecoration(shape: shape, shadows: deco.shadows),
       child: ClipPath(
         clipper: ShapeBorderClipper(shape: shape),
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: blur, sigmaY: blur),
-          child: DecoratedBox(
-            decoration: ShapeDecoration(shape: deco.shape, gradient: deco.gradient),
-            child: child,
-          ),
-        ),
+        child: solid
+            ? surface
+            : BackdropFilter(filter: ImageFilter.blur(sigmaX: blur, sigmaY: blur), child: surface),
       ),
     );
   }

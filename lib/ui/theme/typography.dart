@@ -12,6 +12,10 @@ import 'package:material_ui/material_ui.dart';
 /// [ExpressiveType] theme extension. Read them through `context.type`.
 const String kFontFamily = 'GoogleSansFlex';
 
+/// Tabular numerals for codes, currency amounts, timers, timestamps, and counts so columns and
+/// updating digits never shift horizontally.
+const List<FontFeature> kTabularNums = [FontFeature.tabularFigures()];
+
 const int _regular = 400;
 const int _medium = 500;
 const int _bold = 700;

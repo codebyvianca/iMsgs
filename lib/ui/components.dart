@@ -80,23 +80,32 @@ class _SpringSwitcher extends StatelessWidget {
   static final _curve = SpringCurve(Motion.titleChange);
 
   @override
-  Widget build(BuildContext context) => AnimatedSwitcher(
-    duration: _curve.settleDuration,
-    switchInCurve: _curve,
-    switchOutCurve: Curves.easeIn,
-    layoutBuilder: (current, previous) => Stack(alignment: Alignment.centerLeft, children: [...previous, ?current]),
-    transitionBuilder: (child, anim) {
-      final incoming = child.key == this.child.key;
-      return FadeTransition(
-        opacity: CurvedAnimation(parent: anim, curve: const Interval(0, .5)),
-        child: SlideTransition(
-          position: Tween(begin: Offset(0, incoming ? .45 : -.45), end: Offset.zero).animate(anim),
-          child: child,
-        ),
+  Widget build(BuildContext context) {
+    if (Motion.reduced(context)) {
+      return AnimatedSwitcher(
+        duration: const Duration(milliseconds: 120),
+        layoutBuilder: (current, previous) => Stack(alignment: Alignment.centerLeft, children: [...previous, ?current]),
+        child: child,
       );
-    },
-    child: child,
-  );
+    }
+    return AnimatedSwitcher(
+      duration: _curve.settleDuration,
+      switchInCurve: _curve,
+      switchOutCurve: Curves.easeIn,
+      layoutBuilder: (current, previous) => Stack(alignment: Alignment.centerLeft, children: [...previous, ?current]),
+      transitionBuilder: (child, anim) {
+        final incoming = child.key == this.child.key;
+        return FadeTransition(
+          opacity: CurvedAnimation(parent: anim, curve: const Interval(0, .5)),
+          child: SlideTransition(
+            position: Tween(begin: Offset(0, incoming ? .45 : -.45), end: Offset.zero).animate(anim),
+            child: child,
+          ),
+        );
+      },
+      child: child,
+    );
+  }
 }
 
 /// A circle with an icon (prev/next, small actions). primaryContainer by default.
@@ -982,7 +991,19 @@ class ExpressiveLoadingIndicator extends StatefulWidget {
 }
 
 class _ExpressiveLoadingIndicatorState extends State<ExpressiveLoadingIndicator> with SingleTickerProviderStateMixin {
-  late final _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 1400))..repeat();
+  late final _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 1400));
+  bool _reduced = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _reduced = Motion.reduced(context);
+    if (_reduced) {
+      _c.stop();
+    } else if (!_c.isAnimating) {
+      _c.repeat();
+    }
+  }
 
   @override
   void dispose() {
@@ -994,28 +1015,30 @@ class _ExpressiveLoadingIndicatorState extends State<ExpressiveLoadingIndicator>
   Widget build(BuildContext context) {
     final color = widget.color ?? (widget.contained ? context.colors.onPrimaryContainer : context.colors.primary);
     final inner = widget.contained ? widget.size * .62 : widget.size;
-    final indicator = AnimatedBuilder(
-      animation: _c,
-      builder: (context, _) {
-        final t = _c.value;
-        // Scallops flatten to a circle at t = 0 and .5, which is where the side count swaps, so
-        // the morph has no visible pop.
-        final wave = (1 - math.cos(t * 4 * math.pi)) / 2;
-        final sides = t < .5 ? 7 : 9;
-        final depth = .04 + .14 * wave;
-        return Transform.rotate(
-          angle: Curves.easeInOutCubic.transform(t) * 2 * math.pi,
-          child: Transform.scale(
-            scale: .86 + .14 * wave,
-            child: ShapeBox(
-              size: inner,
-              shape: CookieBorder(sides: sides, depth: depth, sharpness: 1 + wave * .6),
-              color: color,
-            ),
-          ),
-        );
-      },
-    );
+    final indicator = _reduced
+        ? ShapeBox(size: inner, shape: CookieBorder.cookie9, color: color)
+        : AnimatedBuilder(
+            animation: _c,
+            builder: (context, _) {
+              final t = _c.value;
+              // Scallops flatten to a circle at t = 0 and .5, which is where the side count swaps, so
+              // the morph has no visible pop.
+              final wave = (1 - math.cos(t * 4 * math.pi)) / 2;
+              final sides = t < .5 ? 7 : 9;
+              final depth = .04 + .14 * wave;
+              return Transform.rotate(
+                angle: Curves.easeInOutCubic.transform(t) * 2 * math.pi,
+                child: Transform.scale(
+                  scale: .86 + .14 * wave,
+                  child: ShapeBox(
+                    size: inner,
+                    shape: CookieBorder(sides: sides, depth: depth, sharpness: 1 + wave * .6),
+                    color: color,
+                  ),
+                ),
+              );
+            },
+          );
     return Semantics(
       label: 'Loading',
       child: widget.contained

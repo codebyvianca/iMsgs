@@ -201,6 +201,7 @@ class _DockItemState extends State<_DockItem> with SingleTickerProviderStateMixi
   }
 
   Future<void> _play() async {
+    if (Motion.reduced(context)) return;
     _rot.value = 0;
     switch (widget.destination.motion) {
       case TapMotion.flip:
@@ -222,6 +223,7 @@ class _DockItemState extends State<_DockItem> with SingleTickerProviderStateMixi
     final d = widget.destination;
     final c = context.colors;
     final flip = d.motion == TapMotion.flip;
+    final reduced = Motion.reduced(context);
     return Semantics(
       selected: widget.selected,
       button: true,
@@ -242,17 +244,18 @@ class _DockItemState extends State<_DockItem> with SingleTickerProviderStateMixi
                 AnimatedBuilder(
                   animation: _rot,
                   builder: (context, child) {
+                    if (reduced) return child!;
                     final a = _rot.value * math.pi / 180;
                     final m = Matrix4.identity()..setEntry(3, 2, 0.0012);
                     flip ? m.rotateY(a) : m.rotateZ(a);
                     return Transform(transform: m, alignment: Alignment.center, child: child);
                   },
                   child: AnimatedScale(
-                    scale: widget.selected ? 1 : .94,
-                    duration: const Duration(milliseconds: 180),
+                    scale: reduced || widget.selected ? 1 : .94,
+                    duration: reduced ? Duration.zero : const Duration(milliseconds: 180),
                     child: TweenAnimationBuilder<Color?>(
                       tween: ColorTween(end: widget.selected ? c.onSurface : widget.iconColor),
-                      duration: Motion.colour,
+                      duration: reduced ? const Duration(milliseconds: 120) : Motion.colour,
                       builder: (context, color, _) =>
                           Icon(widget.selected ? d.selectedIcon : d.icon, size: 27, color: color),
                     ),
@@ -270,7 +273,11 @@ class _DockItemState extends State<_DockItem> with SingleTickerProviderStateMixi
                       decoration: ShapeDecoration(shape: const StadiumBorder(), color: c.primary),
                       child: Text(
                         d.badge > 99 ? '99+' : '${d.badge}',
-                        style: context.type.labelSmallEmphasized.copyWith(color: c.onPrimary, height: 1),
+                        style: context.type.labelSmallEmphasized.copyWith(
+                          color: c.onPrimary,
+                          height: 1,
+                          fontFeatures: kTabularNums,
+                        ),
                       ),
                     ),
                   ),

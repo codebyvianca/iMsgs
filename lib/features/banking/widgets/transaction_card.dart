@@ -83,7 +83,7 @@ class TransactionCard extends StatelessWidget {
             const SizedBox(width: 8),
             Text(
               '${data.isCredit ? '+' : '−'}₹${data.amount}',
-              style: context.type.headlineSmallEmphasized.copyWith(color: accent),
+              style: context.type.headlineSmallEmphasized.copyWith(color: accent, fontFeatures: kTabularNums),
             ),
           ],
         ),

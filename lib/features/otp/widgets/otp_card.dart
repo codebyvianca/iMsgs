@@ -53,7 +53,11 @@ class OtpCard extends StatelessWidget {
                 alignment: Alignment.centerLeft,
                 child: Text(
                   otpData.code,
-                  style: context.type.headlineMediumEmphasized.copyWith(color: c.onTertiaryContainer, letterSpacing: 2),
+                  style: context.type.headlineMediumEmphasized.copyWith(
+                    color: c.onTertiaryContainer,
+                    letterSpacing: 2,
+                    fontFeatures: kTabularNums,
+                  ),
                 ),
               ),
               const SizedBox(height: 2),
@@ -67,7 +71,10 @@ class OtpCard extends StatelessWidget {
                   const SizedBox(width: 4),
                   Text(
                     otpData.validity != null ? _remaining(otpData.validity!) : 'Tap to copy',
-                    style: context.text.labelMedium?.copyWith(color: c.onTertiaryContainer.withValues(alpha: .75)),
+                    style: context.text.labelMedium?.copyWith(
+                      color: c.onTertiaryContainer.withValues(alpha: .75),
+                      fontFeatures: kTabularNums,
+                    ),
                   ),
                 ],
               ),

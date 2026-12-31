@@ -293,6 +293,7 @@ class ThreadCard extends StatelessWidget {
                         _formatTime(thread.timestamp),
                         style: (hasUnread ? context.type.labelMediumEmphasized : context.text.labelMedium)?.copyWith(
                           color: hasUnread ? c.primary : c.onSurfaceVariant,
+                          fontFeatures: kTabularNums,
                         ),
                       ),
                     ],
@@ -329,7 +330,11 @@ class ThreadCard extends StatelessWidget {
                           decoration: ShapeDecoration(shape: const StadiumBorder(), color: c.primary),
                           child: Text(
                             thread.unreadCount > 99 ? '99+' : '${thread.unreadCount}',
-                            style: context.type.labelMediumEmphasized.copyWith(color: c.onPrimary, height: 1),
+                            style: context.type.labelMediumEmphasized.copyWith(
+                              color: c.onPrimary,
+                              height: 1,
+                              fontFeatures: kTabularNums,
+                            ),
                           ),
                         ),
                       ],

@@ -4,6 +4,9 @@ import 'package:flutter/widgets.dart';
 /// Motion tokens. Spatial movement uses under-damped springs (things overshoot); colour and alpha
 /// use tweens, never springs.
 abstract final class Motion {
+  /// Whether the platform requests reduced motion ("Remove animations" / accessibility setting).
+  static bool reduced(BuildContext context) => MediaQuery.disableAnimationsOf(context);
+
   static SpringDescription spring(double dampingRatio, double stiffness) =>
       SpringDescription.withDampingRatio(mass: 1, stiffness: stiffness, ratio: dampingRatio);
 
@@ -69,17 +72,37 @@ class SpringBuilder extends StatefulWidget {
 
 class _SpringBuilderState extends State<SpringBuilder> with SingleTickerProviderStateMixin {
   late final AnimationController _c = AnimationController.unbounded(vsync: this, value: widget.from ?? widget.value);
+  bool _didInit = false;
+  bool _reduced = false;
 
   @override
-  void initState() {
-    super.initState();
-    if (widget.from != null && widget.from != widget.value) _go();
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final nextReduced = Motion.reduced(context);
+    if (!_didInit) {
+      _didInit = true;
+      _reduced = nextReduced;
+      if (_reduced) {
+        _c.value = widget.value;
+      } else if (widget.from != null && widget.from != widget.value) {
+        _go();
+      }
+      return;
+    }
+    if (nextReduced != _reduced) {
+      _reduced = nextReduced;
+      if (_reduced && (_c.isAnimating || _c.value != widget.value)) {
+        _c.value = widget.value;
+      }
+    }
   }
 
   @override
   void didUpdateWidget(SpringBuilder old) {
     super.didUpdateWidget(old);
-    if (old.value != widget.value) _go();
+    if (old.value != widget.value) {
+      _reduced ? _c.value = widget.value : _go();
+    }
   }
 
   void _go() => _c.animateWith(SpringSimulation(widget.spring, _c.value, widget.value, _c.velocity));
@@ -106,20 +129,23 @@ class SpringIn extends StatelessWidget {
   final bool rotate;
 
   @override
-  Widget build(BuildContext context) => SpringBuilder(
-    from: 0,
-    value: 1,
-    spring: Motion.selection,
-    child: child,
-    builder: (context, s, child) => SpringBuilder(
-      from: rotate ? -60 : 0,
-      value: 0,
-      spring: Motion.selectionRotation,
+  Widget build(BuildContext context) {
+    if (Motion.reduced(context)) return child;
+    return SpringBuilder(
+      from: 0,
+      value: 1,
+      spring: Motion.selection,
       child: child,
-      builder: (context, deg, child) => Transform.rotate(
-        angle: deg * 3.1415926535 / 180,
-        child: Transform.scale(scale: s.clamp(0.0, 2.0), child: child),
+      builder: (context, s, child) => SpringBuilder(
+        from: rotate ? -60 : 0,
+        value: 0,
+        spring: Motion.selectionRotation,
+        child: child,
+        builder: (context, deg, child) => Transform.rotate(
+          angle: deg * 3.1415926535 / 180,
+          child: Transform.scale(scale: s.clamp(0.0, 2.0), child: child),
+        ),
       ),
-    ),
-  );
+    );
+  }
 }
