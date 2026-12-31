@@ -20,13 +20,13 @@ class DockDestination {
   final int badge;
 }
 
-const double kDockHeight = 72;
+const double kDockHeight = 64;
 
 /// Bottom padding every scrolling screen reserves so its last item clears the floating dock.
 const double kDockReserve = kDockHeight + 20 + 12;
 
-/// The floating glass navigation dock: a frosted pill with a sliding circular indicator
-/// (white in light, #24303B in dark) plus a detached round "+" action.
+/// The floating Apple-style glass navigation dock: a translucent frosted pill with a sliding
+/// tonal lens indicator plus a detached round "+" action.
 ///
 /// Place it bottom-centre over full-bleed content, padded by the navigation-bar inset + 20dp. No
 /// NavigationBar, no Scaffold bottom bar.
@@ -50,14 +50,15 @@ class ExpressiveDock extends StatelessWidget {
   final IconData addIcon;
   final VoidCallback? onAdd;
 
-  static const _itemWidth = 68.0;
-  static const _indicator = 50.0;
+  static const _itemWidth = 62.0;
+  static const _indicator = 46.0;
 
   @override
   Widget build(BuildContext context) {
     final dark = context.isAppDark;
     final c = context.colors;
-    final dockTint = dark ? c.surfaceContainer.withValues(alpha: .88) : c.surfaceContainerLow.withValues(alpha: .84);
+    // Neutral Apple glass surface modeled on SafariTheme.kt so the dock harmonizes with any palette.
+    final dockTint = dark ? const Color(0xFF1F1F22).withValues(alpha: .56) : Colors.white.withValues(alpha: .64);
     const dockShape = StadiumBorder();
     final width = _itemWidth * destinations.length;
 
@@ -71,8 +72,8 @@ class ExpressiveDock extends StatelessWidget {
           child: Glass(
             shape: dockShape,
             tint: dockTint,
-            borderAlpha: .88,
-            shadowElevation: 18,
+            borderAlpha: .94,
+            shadowElevation: 16,
             glow: true,
             child: SizedBox(
               width: width,
@@ -90,8 +91,20 @@ class ExpressiveDock extends StatelessWidget {
                         height: _indicator,
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
-                          // The one documented hard-coded colour in the system.
-                          color: dark ? const Color(0xFF24303B) : Colors.white.withValues(alpha: .99),
+                          color: dark ? Colors.white.withValues(alpha: .16) : Colors.white.withValues(alpha: .94),
+                          border: Border.all(
+                            color: dark ? Colors.white.withValues(alpha: .14) : Colors.black.withValues(alpha: .04),
+                            width: 0.75,
+                          ),
+                          boxShadow: dark
+                              ? null
+                              : [
+                                  BoxShadow(
+                                    color: Colors.black.withValues(alpha: .08),
+                                    blurRadius: 8,
+                                    offset: const Offset(0, 2),
+                                  ),
+                                ],
                         ),
                       ),
                     ),
@@ -102,7 +115,8 @@ class ExpressiveDock extends StatelessWidget {
                         _DockItem(
                           destination: destinations[i],
                           selected: i == selected,
-                          iconColor: dark ? Colors.white.withValues(alpha: .94) : c.primary,
+                          activeColor: dark ? Colors.white : c.primary,
+                          iconColor: dark ? Colors.white.withValues(alpha: .74) : c.onSurface.withValues(alpha: .72),
                           onTap: () => onSelect(i),
                         ),
                     ],
@@ -163,13 +177,13 @@ class _AddButton extends StatelessWidget {
             semanticLabel: label,
             child: Glass(
               shape: const CircleBorder(),
-              tint: c.primaryContainer.withValues(alpha: dark ? .72 : .58),
-              borderAlpha: .92,
-              shadowElevation: 18,
+              tint: c.primaryContainer.withValues(alpha: dark ? .56 : .68),
+              borderAlpha: .96,
+              shadowElevation: 16,
               glow: true,
               child: SizedBox.square(
                 dimension: kDockHeight,
-                child: Icon(icon, size: 31, color: c.onPrimaryContainer),
+                child: Icon(icon, size: 28, color: c.onPrimaryContainer),
               ),
             ),
           ),
@@ -180,10 +194,17 @@ class _AddButton extends StatelessWidget {
 }
 
 class _DockItem extends StatefulWidget {
-  const _DockItem({required this.destination, required this.selected, required this.iconColor, required this.onTap});
+  const _DockItem({
+    required this.destination,
+    required this.selected,
+    required this.activeColor,
+    required this.iconColor,
+    required this.onTap,
+  });
 
   final DockDestination destination;
   final bool selected;
+  final Color activeColor;
   final Color iconColor;
   final VoidCallback onTap;
 
@@ -254,23 +275,31 @@ class _DockItemState extends State<_DockItem> with SingleTickerProviderStateMixi
                     scale: reduced || widget.selected ? 1 : .94,
                     duration: reduced ? Duration.zero : const Duration(milliseconds: 180),
                     child: TweenAnimationBuilder<Color?>(
-                      tween: ColorTween(end: widget.selected ? c.onSurface : widget.iconColor),
+                      tween: ColorTween(end: widget.selected ? widget.activeColor : widget.iconColor),
                       duration: reduced ? const Duration(milliseconds: 120) : Motion.colour,
                       builder: (context, color, _) =>
-                          Icon(widget.selected ? d.selectedIcon : d.icon, size: 27, color: color),
+                          Icon(widget.selected ? d.selectedIcon : d.icon, size: 25, color: color),
                     ),
                   ),
                 ),
                 if (d.badge > 0)
                   Positioned(
-                    right: -7,
-                    top: -5,
+                    right: -8,
+                    top: -6,
                     child: Container(
                       constraints: const BoxConstraints(minWidth: 18),
                       height: 18,
                       padding: const EdgeInsets.symmetric(horizontal: 5),
                       alignment: Alignment.center,
-                      decoration: ShapeDecoration(shape: const StadiumBorder(), color: c.primary),
+                      decoration: ShapeDecoration(
+                        shape: StadiumBorder(
+                          side: BorderSide(
+                            color: context.isAppDark ? const Color(0xFF1F1F22) : Colors.white,
+                            width: 1.5,
+                          ),
+                        ),
+                        color: c.primary,
+                      ),
                       child: Text(
                         d.badge > 99 ? '99+' : '${d.badge}',
                         style: context.type.labelSmallEmphasized.copyWith(

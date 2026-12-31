@@ -1,5 +1,5 @@
 import 'dart:math' as math;
-import 'dart:ui' show ImageFilter;
+import 'dart:ui' show ColorFilter, ImageFilter;
 
 import 'package:flutter/gestures.dart' show kTouchSlop;
 import 'package:material_ui/material_ui.dart';
@@ -8,8 +8,8 @@ import 'package:flutter/physics.dart';
 import 'motion.dart';
 import 'theme/expressive_theme.dart';
 
-/// A restrained glass surface: diagonal gradient of [tint], a bright 1.25dp edge and a soft,
-/// primary-tinted shadow. Pair with [blueGlow] for floating controls.
+/// A restrained glass surface: vertical sheen of [tint], calm elevation shadows, and (when paired
+/// with [Glass]) a directional top/bottom specular rim.
 ShapeDecoration glassDecoration(
   BuildContext context, {
   required ShapeBorder shape,
@@ -19,41 +19,45 @@ ShapeDecoration glassDecoration(
   bool glow = false,
 }) {
   final dark = tint.computeLuminance() < .5;
-  final accent = context.colors.primary;
   final a = tint.a;
-  final border = Colors.white.withValues(alpha: dark ? .14 : borderAlpha);
-  final outline = shape is OutlinedBorder ? shape.copyWith(side: BorderSide(color: border, width: 1.25)) : shape;
+  final border = dark ? Colors.white.withValues(alpha: .08) : Colors.black.withValues(alpha: .08);
+  final outline = shape is OutlinedBorder ? shape.copyWith(side: BorderSide(color: border, width: .75)) : shape;
   return ShapeDecoration(
     shape: outline,
     gradient: LinearGradient(
-      begin: Alignment.topLeft,
-      end: Alignment.bottomRight,
+      begin: Alignment.topCenter,
+      end: Alignment.bottomCenter,
       colors: dark
           ? [
-              tint.withValues(alpha: (a * .94 / .88).clamp(0.0, 1.0)),
+              tint.withValues(alpha: (a * 1.08).clamp(0.0, 1.0)),
               tint.withValues(alpha: a.clamp(0.0, 1.0)),
-              tint.withValues(alpha: (a * .84 / .88).clamp(0.0, 1.0)),
+              tint.withValues(alpha: (a * .90).clamp(0.0, 1.0)),
             ]
           : [
-              tint.withValues(alpha: (a * .96 / .88).clamp(0.0, 1.0)),
+              Colors.white.withValues(alpha: (a + .14).clamp(0.0, 1.0)),
               tint.withValues(alpha: a.clamp(0.0, 1.0)),
-              tint.withValues(alpha: (a * .82 / .88).clamp(0.0, 1.0)),
+              tint.withValues(alpha: (a * .92).clamp(0.0, 1.0)),
             ],
     ),
     shadows: [
       if (shadowElevation > 0) ...[
         BoxShadow(
-          color: dark ? Colors.black.withValues(alpha: .45) : accent.withValues(alpha: .10),
-          blurRadius: shadowElevation,
-          offset: Offset(0, shadowElevation * .3),
+          color: Colors.black.withValues(alpha: dark ? .36 : .08),
+          blurRadius: shadowElevation * .9,
+          offset: Offset(0, shadowElevation * .28),
         ),
         BoxShadow(
-          color: dark ? Colors.black.withValues(alpha: .35) : accent.withValues(alpha: .14),
-          blurRadius: shadowElevation * 2,
-          offset: Offset(0, shadowElevation * .6),
+          color: Colors.black.withValues(alpha: dark ? .26 : .06),
+          blurRadius: shadowElevation * 1.8,
+          offset: Offset(0, shadowElevation * .55),
         ),
       ],
-      if (glow) ...blueGlow(context),
+      if (glow)
+        BoxShadow(
+          color: Colors.black.withValues(alpha: dark ? .24 : .05),
+          blurRadius: 24,
+          offset: const Offset(0, 8),
+        ),
     ],
   );
 }
@@ -370,7 +374,59 @@ class _BloomPainter extends CustomPainter {
       old.bloomScale != bloomScale;
 }
 
-/// A frosted glass surface: the backdrop is blurred, then tinted with [glassDecoration].
+/// Boosts backdrop saturation behind frosted glass (matching iOS / Safari `setToSaturation(1.45)`)
+/// so scrolling content glows warmly through instead of washing out to muddy grey.
+final _glassSaturationFilter = ColorFilter.matrix(_saturationMatrix(1.45));
+
+List<double> _saturationMatrix(double s) {
+  final inv = 1.0 - s;
+  final r = 0.2126 * inv;
+  final g = 0.7152 * inv;
+  final b = 0.0722 * inv;
+  return [
+    r + s, g, b, 0, 0,
+    r, g + s, b, 0, 0,
+    r, g, b + s, 0, 0,
+    0, 0, 0, 1, 0,
+  ];
+}
+
+/// Directional specular rim light caught on the edge of curved glass: bright top highlight, quiet
+/// hairline down the sides, and soft bottom reflection (adapted from `safari-for-android`'s `glassRim`).
+class _GlassRimPainter extends CustomPainter {
+  const _GlassRimPainter({required this.shape, required this.dark, required this.topAlpha});
+
+  final ShapeBorder shape;
+  final bool dark;
+  final double topAlpha;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (size.isEmpty) return;
+    final rect = Offset.zero & size;
+    final path = shape.getOuterPath(rect);
+    final side = dark ? Colors.white.withValues(alpha: .07) : Colors.black.withValues(alpha: .08);
+    final top = Colors.white.withValues(alpha: dark ? (.30 * topAlpha).clamp(0.0, 1.0) : topAlpha.clamp(0.0, 1.0));
+    final bottom = Colors.white.withValues(alpha: dark ? (.15 * topAlpha).clamp(0.0, 1.0) : (topAlpha * .88).clamp(0.0, 1.0));
+    final paint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.4
+      ..shader = LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: [top, side, side, bottom],
+        stops: const [0.0, 0.28, 0.72, 1.0],
+      ).createShader(rect);
+    canvas.drawPath(path, paint);
+  }
+
+  @override
+  bool shouldRepaint(_GlassRimPainter old) => old.shape != shape || old.dark != dark || old.topAlpha != topAlpha;
+}
+
+/// A frosted Apple-style glass surface: backdrop is blurred and slightly saturated, tinted with a
+/// subtle vertical sheen, and finished with a top/bottom specular rim. Falls back to an opaque
+/// solid surface in high-contrast mode or when [blur] <= 0.
 ///
 /// Uses [DecoratedBox] rather than `Container.decoration`, because Container insets its child by
 /// the border width, which would squeeze fixed-width content such as the dock's items.
@@ -380,10 +436,10 @@ class Glass extends StatelessWidget {
     required this.shape,
     required this.tint,
     required this.child,
-    this.borderAlpha = .82,
+    this.borderAlpha = .92,
     this.shadowElevation = 14,
     this.glow = false,
-    this.blur = 18,
+    this.blur = 20,
   });
 
   final ShapeBorder shape;
@@ -398,6 +454,7 @@ class Glass extends StatelessWidget {
   Widget build(BuildContext context) {
     final highContrast = MediaQuery.highContrastOf(context);
     final solid = highContrast || blur <= 0;
+    final dark = tint.computeLuminance() < .5;
     final effectiveTint = solid ? tint.withValues(alpha: 1.0) : tint;
     final deco = glassDecoration(
       context,
@@ -409,8 +466,8 @@ class Glass extends StatelessWidget {
     );
     final surfaceShape = highContrast && shape is OutlinedBorder
         ? (shape as OutlinedBorder).copyWith(side: BorderSide(color: context.colors.outline, width: 1.5))
-        : deco.shape;
-    final surface = DecoratedBox(
+        : (solid ? deco.shape : shape);
+    final inner = DecoratedBox(
       decoration: ShapeDecoration(
         shape: surfaceShape,
         color: highContrast ? effectiveTint : null,
@@ -418,13 +475,25 @@ class Glass extends StatelessWidget {
       ),
       child: child,
     );
+    final surface = solid
+        ? inner
+        : CustomPaint(
+            foregroundPainter: _GlassRimPainter(shape: shape, dark: dark, topAlpha: borderAlpha),
+            child: inner,
+          );
     return DecoratedBox(
       decoration: ShapeDecoration(shape: shape, shadows: deco.shadows),
       child: ClipPath(
         clipper: ShapeBorderClipper(shape: shape),
         child: solid
             ? surface
-            : BackdropFilter(filter: ImageFilter.blur(sigmaX: blur, sigmaY: blur), child: surface),
+            : BackdropFilter(
+                filter: ImageFilter.compose(
+                  outer: _glassSaturationFilter,
+                  inner: ImageFilter.blur(sigmaX: blur, sigmaY: blur),
+                ),
+                child: surface,
+              ),
       ),
     );
   }

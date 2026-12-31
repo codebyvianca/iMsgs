@@ -101,4 +101,28 @@ void main() {
       expect(second.shouldRepaint(first), isFalse);
     });
   });
+
+  group('ExpressiveDock layout', () {
+    testWidgets('fits comfortably inside a 363dp phone with 4 tabs + add button', (tester) async {
+      await tester.pumpWidget(
+        _wrap(
+          ExpressiveDock(
+            selected: 0,
+            onSelect: (_) {},
+            onAdd: () {},
+            destinations: const [
+              DockDestination('chats', 'Chats', Icons.chat_bubble_outline_rounded, Icons.chat_bubble_rounded, TapMotion.flip),
+              DockDestination('unread', 'Unread', Icons.mark_chat_unread_outlined, Icons.mark_chat_unread_rounded, TapMotion.wiggle),
+              DockDestination('money', 'Money', Icons.account_balance_wallet_outlined, Icons.account_balance_wallet_rounded, TapMotion.halfTurn),
+              DockDestination('search', 'Search', Icons.search_rounded, Icons.search_rounded, TapMotion.fullTurn),
+            ],
+          ),
+        ),
+      );
+
+      final size = tester.getSize(find.byType(ExpressiveDock));
+      expect(size.width, lessThanOrEqualTo(324));
+      expect(size.height, 64);
+    });
+  });
 }
