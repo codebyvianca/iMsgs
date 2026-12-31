@@ -88,4 +88,41 @@ void main() {
     expect(gesture.onLongPress, isNull);
     expect(find.byType(InstagramZoomOverlay), findsNothing);
   });
+
+  testWidgets('tapping non-image MMS attachment shows preview message instead of image viewer', (tester) async {
+    await tester.pumpWidget(_wrap(_bubble(text: '', media: const ['file:///tmp/x.pdf|application/pdf'])));
+
+    await tester.tap(find.text('application/pdf'));
+    await tester.pump();
+
+    expect(find.text('Can’t preview application/pdf attachments yet'), findsOneWidget);
+  });
+
+  testWidgets('malformed MMS media entry without mime separator displays Attachment label', (tester) async {
+    await tester.pumpWidget(_wrap(_bubble(text: '', media: const ['content://mms/part/42'])));
+
+    expect(find.text('Attachment'), findsOneWidget);
+    expect(find.text('content://mms/part/42'), findsNothing);
+  });
+
+  testWidgets('reuses TapGestureRecognizer across unrelated rebuilds', (tester) async {
+    await tester.pumpWidget(_wrap(_bubble(text: 'Visit https://example.com')));
+    final firstSpan = (tester.widget<RichText>(find.byType(RichText)).text as TextSpan).children!.last as TextSpan;
+    final firstRecognizer = firstSpan.recognizer;
+
+    // Trigger rebuild with changed grouping flag only.
+    await tester.pumpWidget(
+      _wrap(
+        MessageBubble(
+          messageText: 'Visit https://example.com',
+          isMe: true,
+          timestamp: DateTime(2026, 12, 31, 9, 41),
+          isFirstInGroup: false,
+          isLastInGroup: true,
+        ),
+      ),
+    );
+    final secondSpan = (tester.widget<RichText>(find.byType(RichText)).text as TextSpan).children!.last as TextSpan;
+    expect(secondSpan.recognizer, same(firstRecognizer));
+  });
 }

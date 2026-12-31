@@ -45,6 +45,8 @@ class MessageBubble extends StatefulWidget {
 
 class _MessageBubbleState extends State<MessageBubble> {
   final List<TapGestureRecognizer> _recognizers = [];
+  List<InlineSpan> _cachedSpans = const [];
+  (String, bool, Color, double?)? _spansKey;
 
   void _clearRecognizers() {
     for (final r in _recognizers) {
@@ -57,6 +59,58 @@ class _MessageBubbleState extends State<MessageBubble> {
   void dispose() {
     _clearRecognizers();
     super.dispose();
+  }
+
+  List<InlineSpan> _spansFor(String text, bool isMe, ThemeData theme) {
+    final linkColor = isMe ? theme.colorScheme.onPrimary : theme.colorScheme.primary;
+    final fontSize = theme.textTheme.bodyLarge?.fontSize;
+    final key = (text, isMe, linkColor, fontSize);
+    if (_spansKey == key) return _cachedSpans;
+
+    _clearRecognizers();
+    _spansKey = key;
+    _cachedSpans = _buildMessageSpans(text, isMe, linkColor, fontSize);
+    return _cachedSpans;
+  }
+
+  Widget _buildMediaPart(
+    BuildContext context,
+    String raw,
+    BorderRadius borderRadius,
+    Color bubbleColor,
+    TextStyle textStyle,
+  ) {
+    final sep = raw.indexOf('|');
+    final uri = sep >= 0 ? raw.substring(0, sep) : raw;
+    final mime = sep >= 0 ? raw.substring(sep + 1) : '';
+    final isImage = mime.startsWith('image/');
+    final label = mime.isNotEmpty ? mime : 'Attachment';
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 3),
+      child: GestureDetector(
+        onTap: isImage
+            ? () => showMmsImageViewer(context, uri)
+            : () => showExpressiveSnack(context, 'Can’t preview $label attachments yet'),
+        child: ClipRRect(
+          borderRadius: borderRadius,
+          child: isImage
+              ? MmsImage(uri: uri, width: 240, height: 240, maxSide: 720)
+              : Container(
+                  width: 200,
+                  padding: const EdgeInsets.all(16),
+                  color: bubbleColor,
+                  child: Row(
+                    children: [
+                      Icon(Icons.attachment_rounded, color: textStyle.color),
+                      const SizedBox(width: 8),
+                      Expanded(child: Text(label, style: textStyle)),
+                    ],
+                  ),
+                ),
+        ),
+      ),
+    );
   }
 
   void _showDetectedSheet(
@@ -171,7 +225,7 @@ class _MessageBubbleState extends State<MessageBubble> {
     );
   }
 
-  List<InlineSpan> _buildMessageSpans(BuildContext context, String text, bool isMe, ThemeData theme) {
+  List<InlineSpan> _buildMessageSpans(String text, bool isMe, Color linkColor, double? fontSize) {
     final List<InlineSpan> spans = [];
 
     final urlRegex = RegExp(r'\b(?:https?://|www\.)\S+\b', caseSensitive: false);
@@ -207,14 +261,12 @@ class _MessageBubbleState extends State<MessageBubble> {
     int lastIndex = 0;
 
     // Style for links/phone numbers
-    final linkColor = isMe ? theme.colorScheme.onPrimary : theme.colorScheme.primary;
-
     final linkStyle = TextStyle(
       color: linkColor,
       decoration: TextDecoration.underline,
       decorationColor: linkColor,
       fontWeight: FontWeight.normal,
-      fontSize: theme.textTheme.bodyLarge!.fontSize,
+      fontSize: fontSize,
     );
 
     for (final match in matches) {
@@ -226,6 +278,7 @@ class _MessageBubbleState extends State<MessageBubble> {
       // Add match with tap recognizer
       final recognizer = TapGestureRecognizer()
         ..onTap = () {
+          if (!mounted) return;
           if (match.type == _MatchType.url) {
             _showLinkBottomSheet(context, match.value);
           } else {
@@ -264,9 +317,7 @@ class _MessageBubbleState extends State<MessageBubble> {
       bottomRight: isMe ? bottom : big,
     );
 
-    // Clear old recognizers and generate new ones
-    _clearRecognizers();
-    final spans = _buildMessageSpans(context, widget.messageText, isMe, theme);
+    final spans = _spansFor(widget.messageText, isMe, theme);
 
     final bubbleColor = isMe ? theme.colorScheme.primary : theme.colorScheme.surfaceContainerHigh;
 
@@ -345,30 +396,7 @@ class _MessageBubbleState extends State<MessageBubble> {
           child: Column(
             crossAxisAlignment: isMe ? CrossAxisAlignment.end : CrossAxisAlignment.start,
             children: [
-              for (final m in widget.media)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 3),
-                  child: GestureDetector(
-                    onTap: () => showMmsImageViewer(context, m.split('|').first),
-                    child: ClipRRect(
-                      borderRadius: borderRadius,
-                      child: m.split('|').last.startsWith('image/')
-                          ? MmsImage(uri: m.split('|').first, width: 240, height: 240, maxSide: 720)
-                          : Container(
-                              width: 200,
-                              padding: const EdgeInsets.all(16),
-                              color: bubbleColor,
-                              child: Row(
-                                children: [
-                                  Icon(Icons.attachment_rounded, color: textStyle.color),
-                                  const SizedBox(width: 8),
-                                  Expanded(child: Text(m.split('|').last, style: textStyle)),
-                                ],
-                              ),
-                            ),
-                    ),
-                  ),
-                ),
+              for (final m in widget.media) _buildMediaPart(context, m, borderRadius, bubbleColor, textStyle),
               if (widget.messageText.isNotEmpty)
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
