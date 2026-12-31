@@ -203,23 +203,34 @@ class _OnboardingSwitcher extends StatelessWidget {
   static final _curve = SpringCurve(Motion.onboarding);
 
   @override
-  Widget build(BuildContext context) => AnimatedSwitcher(
-    duration: _curve.settleDuration,
-    switchInCurve: _curve,
-    switchOutCurve: Curves.easeIn,
-    layoutBuilder: (current, previous) => Stack(alignment: Alignment.topCenter, children: [...previous, ?current]),
-    transitionBuilder: (child, anim) {
-      final incoming = child.key == this.child.key;
-      return FadeTransition(
-        opacity: CurvedAnimation(parent: anim, curve: const Interval(0, .35)),
-        child: SlideTransition(
-          position: Tween(begin: Offset(incoming ? .25 : -.25, 0), end: Offset.zero).animate(anim),
-          child: child,
-        ),
+  Widget build(BuildContext context) {
+    if (Motion.reduced(context)) {
+      return AnimatedSwitcher(
+        duration: const Duration(milliseconds: 120),
+        layoutBuilder: (current, previous) => Stack(alignment: Alignment.topCenter, children: [...previous, ?current]),
+        child: child,
       );
-    },
-    child: child,
-  );
+    }
+    return AnimatedSwitcher(
+      duration: _curve.settleDuration,
+      // Keep the shared animation normalized to [0, 1] so Interval never asserts on spring overshoot.
+      switchInCurve: Curves.linear,
+      switchOutCurve: Curves.easeIn,
+      layoutBuilder: (current, previous) => Stack(alignment: Alignment.topCenter, children: [...previous, ?current]),
+      transitionBuilder: (child, anim) {
+        final incoming = child.key == this.child.key;
+        final slideAnim = incoming ? CurvedAnimation(parent: anim, curve: _curve) : anim;
+        return FadeTransition(
+          opacity: CurvedAnimation(parent: anim, curve: const Interval(0, .35)),
+          child: SlideTransition(
+            position: Tween(begin: Offset(incoming ? .25 : -.25, 0), end: Offset.zero).animate(slideAnim),
+            child: child,
+          ),
+        );
+      },
+      child: child,
+    );
+  }
 }
 
 /// Rotating Cookie12 (primaryContainer, 220dp) with a counter-rotating Sunny (primary, 120dp).
@@ -233,9 +244,22 @@ class _Hero extends StatefulWidget {
 }
 
 class _HeroState extends State<_Hero> with TickerProviderStateMixin {
-  late final _spin = AnimationController(vsync: this, duration: const Duration(seconds: 24))..repeat();
-  late final _breathe = AnimationController(vsync: this, duration: const Duration(milliseconds: 2200))
-    ..repeat(reverse: true);
+  late final _spin = AnimationController(vsync: this, duration: const Duration(seconds: 24));
+  late final _breathe = AnimationController(vsync: this, duration: const Duration(milliseconds: 2200));
+  bool _reduced = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _reduced = Motion.reduced(context);
+    if (_reduced) {
+      _spin.stop();
+      _breathe.stop();
+    } else {
+      if (!_spin.isAnimating) _spin.repeat();
+      if (!_breathe.isAnimating) _breathe.repeat(reverse: true);
+    }
+  }
 
   @override
   void dispose() {
@@ -253,8 +277,8 @@ class _HeroState extends State<_Hero> with TickerProviderStateMixin {
     return AnimatedBuilder(
       animation: Listenable.merge([_spin, _breathe]),
       builder: (context, _) {
-        final a = _spin.value * 2 * math.pi;
-        final s = .96 + .08 * Curves.easeInOut.transform(_breathe.value);
+        final a = _reduced ? 0.0 : _spin.value * 2 * math.pi;
+        final s = _reduced ? 1.0 : .96 + .08 * Curves.easeInOut.transform(_breathe.value);
         return Transform.scale(
           scale: s,
           child: SizedBox.square(

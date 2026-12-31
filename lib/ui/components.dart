@@ -90,15 +90,17 @@ class _SpringSwitcher extends StatelessWidget {
     }
     return AnimatedSwitcher(
       duration: _curve.settleDuration,
-      switchInCurve: _curve,
+      // Keep the shared animation normalized to [0, 1] so Interval never asserts on spring overshoot.
+      switchInCurve: Curves.linear,
       switchOutCurve: Curves.easeIn,
       layoutBuilder: (current, previous) => Stack(alignment: Alignment.centerLeft, children: [...previous, ?current]),
       transitionBuilder: (child, anim) {
         final incoming = child.key == this.child.key;
+        final slideAnim = incoming ? CurvedAnimation(parent: anim, curve: _curve) : anim;
         return FadeTransition(
           opacity: CurvedAnimation(parent: anim, curve: const Interval(0, .5)),
           child: SlideTransition(
-            position: Tween(begin: Offset(0, incoming ? .45 : -.45), end: Offset.zero).animate(anim),
+            position: Tween(begin: Offset(0, incoming ? .45 : -.45), end: Offset.zero).animate(slideAnim),
             child: child,
           ),
         );

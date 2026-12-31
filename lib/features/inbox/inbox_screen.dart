@@ -366,16 +366,20 @@ class _InboxScreenState extends State<InboxScreen> with WidgetsBindingObserver {
 
     final dir = _tab.index >= _previousTab.index ? 1.0 : -1.0;
     final current = ValueKey(_tab);
+    final reduced = Motion.reduced(context);
     return AnimatedSwitcher(
-      duration: _tabCurve.settleDuration,
-      switchInCurve: _tabCurve,
+      duration: reduced ? const Duration(milliseconds: 120) : _tabCurve.settleDuration,
+      // Keep the shared animation normalized to [0, 1] so Interval never asserts on spring overshoot.
+      switchInCurve: Curves.linear,
       switchOutCurve: Curves.easeOutCubic,
       transitionBuilder: (child, anim) {
+        if (reduced) return FadeTransition(opacity: anim, child: child);
         final incoming = child.key == current;
+        final slideAnim = incoming ? CurvedAnimation(parent: anim, curve: _tabCurve) : anim;
         return FadeTransition(
           opacity: CurvedAnimation(parent: anim, curve: const Interval(0, .45)),
           child: SlideTransition(
-            position: Tween(begin: Offset((incoming ? dir : -dir) * .18, 0), end: Offset.zero).animate(anim),
+            position: Tween(begin: Offset((incoming ? dir : -dir) * .18, 0), end: Offset.zero).animate(slideAnim),
             child: child,
           ),
         );
