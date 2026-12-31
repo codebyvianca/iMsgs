@@ -44,7 +44,6 @@ class MessageBubble extends StatefulWidget {
 }
 
 class _MessageBubbleState extends State<MessageBubble> {
-  double _dragOffset = 0;
   final List<TapGestureRecognizer> _recognizers = [];
 
   void _clearRecognizers() {
@@ -276,84 +275,66 @@ class _MessageBubbleState extends State<MessageBubble> {
         const TextStyle();
 
     return GestureDetector(
-      onLongPress: () {
-        HapticFeedback.mediumImpact();
-        Navigator.push(
-          context,
-          PageRouteBuilder(
-            opaque: false,
-            barrierColor: theme.colorScheme.scrim.withValues(alpha: 0.5),
-            barrierDismissible: true,
-            transitionDuration: const Duration(milliseconds: 250),
-            reverseTransitionDuration: const Duration(milliseconds: 200),
-            pageBuilder: (context, animation, secondaryAnimation) {
-              return Scaffold(
-                backgroundColor: Colors.transparent,
-                body: Stack(
-                  children: [
-                    // Dismiss barrier
-                    GestureDetector(
-                      onTap: () => Navigator.pop(context),
-                      behavior: HitTestBehavior.opaque,
-                      child: const SizedBox.expand(),
-                    ),
-                    // Zoom Overlay
-                    InstagramZoomOverlay(
-                      messageText: widget.messageText,
-                      isMe: isMe,
-                      timestamp: widget.timestamp,
-                      borderRadius: borderRadius,
-                      backgroundColor: bubbleColor,
-                      textStyle: textStyle,
-                      messageSpans: spans,
-                    ),
-                  ],
+      onLongPress: widget.messageText.isEmpty
+          ? null
+          : () {
+              HapticFeedback.mediumImpact();
+              Navigator.push(
+                context,
+                PageRouteBuilder(
+                  opaque: false,
+                  barrierColor: theme.colorScheme.scrim.withValues(alpha: 0.5),
+                  barrierDismissible: true,
+                  transitionDuration: const Duration(milliseconds: 220),
+                  reverseTransitionDuration: const Duration(milliseconds: 160),
+                  pageBuilder: (context, animation, secondaryAnimation) {
+                    return Scaffold(
+                      backgroundColor: Colors.transparent,
+                      body: Stack(
+                        children: [
+                          // Dismiss barrier
+                          GestureDetector(
+                            onTap: () => Navigator.pop(context),
+                            behavior: HitTestBehavior.opaque,
+                            child: const SizedBox.expand(),
+                          ),
+                          // Zoom Overlay
+                          InstagramZoomOverlay(
+                            messageText: widget.messageText,
+                            isMe: isMe,
+                            timestamp: widget.timestamp,
+                            borderRadius: borderRadius,
+                            backgroundColor: bubbleColor,
+                            textStyle: textStyle,
+                            messageSpans: spans,
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+                  transitionsBuilder: (context, animation, secondaryAnimation, child) {
+                    final reduced = Motion.reduced(context);
+                    final highContrast = MediaQuery.highContrastOf(context);
+                    final fade = CurvedAnimation(parent: animation, curve: Curves.easeOutCubic);
+                    if (reduced) {
+                      return FadeTransition(opacity: fade, child: child);
+                    }
+                    final scale = Tween<double>(begin: 0.94, end: 1.0).animate(fade);
+                    final content = FadeTransition(
+                      opacity: fade,
+                      child: ScaleTransition(scale: scale, child: child),
+                    );
+                    final sigma = 8 * animation.value;
+                    if (highContrast || sigma <= 0) return content;
+                    return BackdropFilter(
+                      filter: ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
+                      child: content,
+                    );
+                  },
                 ),
               );
             },
-            transitionsBuilder: (context, animation, secondaryAnimation, child) {
-              final scaleAnimation = Tween<double>(
-                begin: 0.85,
-                end: 1.0,
-              ).animate(CurvedAnimation(parent: animation, curve: Curves.easeOutBack));
-              final fadeAnimation = CurvedAnimation(parent: animation, curve: Curves.easeOut);
-
-              return BackdropFilter(
-                filter: ImageFilter.blur(sigmaX: 8 * animation.value, sigmaY: 8 * animation.value),
-                child: FadeTransition(
-                  opacity: fadeAnimation,
-                  child: ScaleTransition(scale: scaleAnimation, child: child),
-                ),
-              );
-            },
-          ),
-        );
-      },
-      onHorizontalDragUpdate: (details) {
-        // Elastic stretch physics for swipe-to-reply
-        setState(() {
-          _dragOffset += details.delta.dx;
-          // Constrain drag and add friction
-          if (isMe) {
-            _dragOffset = _dragOffset.clamp(-80.0, 0.0);
-          } else {
-            _dragOffset = _dragOffset.clamp(0.0, 80.0);
-          }
-        });
-      },
-      onHorizontalDragEnd: (details) {
-        if (_dragOffset.abs() > 50) {
-          // Trigger reply
-        }
-        // Spring back
-        setState(() {
-          _dragOffset = 0;
-        });
-      },
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 300),
-        curve: Curves.easeOutBack,
-        transform: Matrix4.translationValues(_dragOffset, 0, 0),
+      child: Container(
         margin: EdgeInsets.only(
           bottom: widget.isLastInGroup ? 10.0 : 3.0,
           left: isMe ? 48.0 : 0.0,
@@ -396,6 +377,7 @@ class _MessageBubbleState extends State<MessageBubble> {
                     borderRadius: borderRadius,
                   ),
                   child: RichText(
+                    textScaler: MediaQuery.textScalerOf(context),
                     text: TextSpan(
                       children: spans,
                       style: widget.failed ? textStyle.copyWith(color: theme.colorScheme.onErrorContainer) : textStyle,
@@ -524,6 +506,7 @@ class InstagramZoomOverlay extends StatelessWidget {
                   ],
                 ),
                 child: RichText(
+                  textScaler: MediaQuery.textScalerOf(context),
                   text: TextSpan(
                     children: messageSpans.map((span) {
                       // Strip gesture recognizers in the overlay to prevent tap events firing on zoomed bubbles
