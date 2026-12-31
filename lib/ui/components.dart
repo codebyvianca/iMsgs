@@ -60,7 +60,7 @@ class ScreenHeader extends StatelessWidget {
                     child: Text(
                       subtitle!,
                       key: ValueKey(subtitle),
-                      style: context.type.titleLargeEmphasized.copyWith(color: context.colors.primary),
+                      style: context.text.titleSmall?.copyWith(color: context.colors.onSurfaceVariant),
                     ),
                   ),
               ],

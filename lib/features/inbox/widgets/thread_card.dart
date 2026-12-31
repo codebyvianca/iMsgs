@@ -11,13 +11,12 @@ import 'package:msgs/ui/ui.dart';
 
 String _initial(String name) => name.trim().isNotEmpty ? name.trim().substring(0, 1).toUpperCase() : '?';
 
-/// Contact avatar. A plain circle normally; unread conversations get the Cookie9 "moment" in
-/// primary, and selection springs a check in on the same shape.
+/// Contact avatar: clean circular monogram matching Apple Messages.
 class ThreadAvatar extends StatelessWidget {
   const ThreadAvatar({
     super.key,
     required this.name,
-    this.size = 52,
+    this.size = 48,
     this.unread = false,
     this.selecting = false,
     this.selected = false,
@@ -40,33 +39,30 @@ class ThreadAvatar extends StatelessWidget {
           child: selected
               ? SpringIn(
                   key: const ValueKey('on'),
+                  rotate: false,
                   child: ShapeBox(
-                    size: size,
-                    shape: CookieBorder.cookie9,
+                    size: size * .62,
+                    shape: Shapes.circle,
                     color: c.primary,
-                    child: Icon(Icons.check_rounded, color: c.onPrimary, size: size * .5),
+                    child: Icon(Icons.check_rounded, color: c.onPrimary, size: size * .36),
                   ),
                 )
               : Container(
                   key: const ValueKey('off'),
                   decoration: ShapeDecoration(
-                    shape: CircleBorder(side: BorderSide(color: c.outline, width: 2)),
+                    shape: CircleBorder(side: BorderSide(color: c.outline, width: 1.75)),
                   ),
-                  margin: EdgeInsets.all(size * .16),
+                  margin: EdgeInsets.all(size * .19),
                 ),
         ),
       );
     }
-    final style = (size >= 48 ? context.type.titleLargeEmphasized : context.type.titleMediumEmphasized);
-    return TweenAnimationBuilder<double>(
-      tween: Tween(end: unread ? 1 : 0),
-      duration: Motion.colour,
-      builder: (context, t, _) => ShapeBox(
-        size: size,
-        shape: unread ? CookieBorder.cookie9 : Shapes.circle,
-        color: Color.lerp(c.primaryContainer, c.primary, t)!,
-        child: Text(_initial(name), style: style.copyWith(color: Color.lerp(c.onPrimaryContainer, c.onPrimary, t))),
-      ),
+    final style = (size >= 44 ? context.type.titleMediumEmphasized : context.type.titleSmallEmphasized);
+    return ShapeBox(
+      size: size,
+      shape: Shapes.circle,
+      color: c.surfaceContainerHigh,
+      child: Text(_initial(name), style: style.copyWith(color: c.onSurfaceVariant)),
     );
   }
 }
@@ -134,12 +130,12 @@ class ThreadCard extends StatelessWidget {
             children: [
               DetailsHeader(
                 badge: ShapeBox(
-                  size: 52,
-                  shape: CookieBorder.cookie7,
-                  color: ctx.colors.primaryContainer,
+                  size: 48,
+                  shape: Shapes.circle,
+                  color: ctx.colors.surfaceContainerHigh,
                   child: Text(
                     _initial(thread.senderName),
-                    style: ctx.type.titleLargeEmphasized.copyWith(color: ctx.colors.onPrimaryContainer),
+                    style: ctx.type.titleMediumEmphasized.copyWith(color: ctx.colors.onSurfaceVariant),
                   ),
                 ),
                 title: thread.senderName,
@@ -234,36 +230,42 @@ class ThreadCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final hasUnread = thread.unreadCount > 0;
-    final tileColor = isSelected ? c.primaryContainer : context.groupContainer.withValues(alpha: .94);
     final draft = prefs?.draft ?? '';
 
-    final card = LuminousElastic.tile(
+    final row = LuminousElastic.tile(
+      shape: isSelected ? Shapes.row : const RoundedRectangleBorder(),
       onTap: onTap,
       onLongPress: isSelecting ? onLongPress : () => _showDetails(context),
       child: AnimatedContainer(
         duration: Motion.colour,
-        padding: const EdgeInsets.fromLTRB(14, 14, 18, 14),
-        decoration: ShapeDecoration(
-          color: tileColor,
-          shape: Shapes.tile.copyWith(
-            side: BorderSide(
-              color: isSelected ? c.primary.withValues(alpha: .5) : c.outlineVariant.withValues(alpha: .35),
-              width: 1.25,
-            ),
-          ),
-        ),
+        color: isSelected ? c.primary.withValues(alpha: .12) : Colors.transparent,
+        padding: const EdgeInsets.fromLTRB(4, 11, 16, 11),
         child: Row(
           children: [
+            // Apple Messages left-side unread dot (fixed 16dp gutter keeps avatars aligned).
+            SizedBox(
+              width: 16,
+              child: hasUnread && !isSelecting
+                  ? Center(
+                      child: Container(
+                        width: 10,
+                        height: 10,
+                        decoration: ShapeDecoration(shape: Shapes.circle, color: c.primary),
+                      ),
+                    )
+                  : null,
+            ),
             Hero(
               tag: 'avatar_${thread.id}',
               child: ThreadAvatar(
                 name: thread.senderName,
+                size: 48,
                 unread: hasUnread,
                 selecting: isSelecting,
                 selected: isSelected,
               ),
             ),
-            const SizedBox(width: 14),
+            const SizedBox(width: 12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -281,12 +283,12 @@ class ThreadCard extends StatelessWidget {
                         ),
                       ),
                       if (_muted) ...[
-                        const SizedBox(width: 6),
-                        Icon(Icons.notifications_off_outlined, size: 16, color: c.onSurfaceVariant, semanticLabel: 'Muted'),
+                        const SizedBox(width: 4),
+                        Icon(Icons.notifications_off_outlined, size: 15, color: c.onSurfaceVariant, semanticLabel: 'Muted'),
                       ],
                       if (_pinned) ...[
-                        const SizedBox(width: 6),
-                        Icon(Icons.push_pin_rounded, size: 16, color: c.primary, semanticLabel: 'Pinned'),
+                        const SizedBox(width: 4),
+                        Icon(Icons.push_pin_rounded, size: 15, color: c.primary, semanticLabel: 'Pinned'),
                       ],
                       const SizedBox(width: 8),
                       Text(
@@ -296,6 +298,8 @@ class ThreadCard extends StatelessWidget {
                           fontFeatures: kTabularNums,
                         ),
                       ),
+                      const SizedBox(width: 2),
+                      Icon(Icons.chevron_right_rounded, size: 18, color: c.onSurfaceVariant.withValues(alpha: .5)),
                     ],
                   ),
                   const SizedBox(height: 2),
@@ -321,16 +325,16 @@ class ThreadCard extends StatelessWidget {
                             : _Preview(thread: thread, unread: hasUnread),
                       ),
                       if (hasUnread) ...[
-                        const SizedBox(width: 10),
+                        const SizedBox(width: 8),
                         Container(
-                          constraints: const BoxConstraints(minWidth: 24),
-                          height: 24,
-                          padding: const EdgeInsets.symmetric(horizontal: 7),
+                          constraints: const BoxConstraints(minWidth: 20),
+                          height: 20,
+                          padding: const EdgeInsets.symmetric(horizontal: 6),
                           alignment: Alignment.center,
-                          decoration: ShapeDecoration(shape: const StadiumBorder(), color: c.primary),
+                          decoration: ShapeDecoration(shape: Shapes.pill, color: c.primary),
                           child: Text(
                             thread.unreadCount > 99 ? '99+' : '${thread.unreadCount}',
-                            style: context.type.labelMediumEmphasized.copyWith(
+                            style: context.type.labelSmallEmphasized.copyWith(
                               color: c.onPrimary,
                               height: 1,
                               fontFeatures: kTabularNums,
@@ -348,8 +352,18 @@ class ThreadCard extends StatelessWidget {
       ),
     );
 
-    final padded = Padding(padding: const EdgeInsets.symmetric(vertical: 5), child: card);
-    if (isSelecting || !dismissible) return padded;
+    final withHairline = Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        row,
+        Container(
+          margin: const EdgeInsets.only(left: 80),
+          height: 0.5,
+          color: c.outlineVariant.withValues(alpha: .6),
+        ),
+      ],
+    );
+    if (isSelecting || !dismissible) return withHairline;
 
     // Swipe right: archive (unarchive in Archived, "not spam" in Spam). Swipe left: delete.
     final (IconData swipeIcon, String swipeLabel) = _spam
@@ -378,17 +392,17 @@ class ThreadCard extends StatelessWidget {
         icon: swipeIcon,
         label: swipeLabel,
         alignment: Alignment.centerLeft,
-        color: c.tertiaryContainer,
-        content: c.onTertiaryContainer,
+        color: c.primary,
+        content: c.onPrimary,
       ),
       secondaryBackground: _SwipeBackground(
         icon: Icons.delete_outline_rounded,
         label: 'Delete',
         alignment: Alignment.centerRight,
-        color: c.errorContainer,
-        content: c.onErrorContainer,
+        color: c.error,
+        content: c.onError,
       ),
-      child: padded,
+      child: withHairline,
     );
   }
 }
@@ -411,14 +425,13 @@ class _SwipeBackground extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final children = [
-      Icon(icon, color: content, size: 26),
-      const SizedBox(width: 10),
+      Icon(icon, color: content, size: 22),
+      const SizedBox(width: 8),
       Text(label, style: context.type.labelLargeEmphasized.copyWith(color: content)),
     ];
     return Container(
-      margin: const EdgeInsets.symmetric(vertical: 5),
-      padding: const EdgeInsets.symmetric(horizontal: 24),
-      decoration: ShapeDecoration(shape: Shapes.tile, color: color),
+      padding: const EdgeInsets.symmetric(horizontal: 20),
+      color: color,
       alignment: alignment,
       child: Row(
         mainAxisSize: MainAxisSize.min,

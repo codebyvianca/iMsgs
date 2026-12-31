@@ -148,12 +148,12 @@ class _ConversationScreenState extends State<ConversationScreen> {
           children: [
             DetailsHeader(
               badge: ShapeBox(
-                size: 52,
-                shape: CookieBorder.cookie7,
-                color: ctx.colors.primaryContainer,
+                size: 48,
+                shape: Shapes.circle,
+                color: ctx.colors.surfaceContainerHigh,
                 child: Text(
                   thread.senderName.trim().isNotEmpty ? thread.senderName.trim()[0].toUpperCase() : '?',
-                  style: ctx.type.titleLargeEmphasized.copyWith(color: ctx.colors.onPrimaryContainer),
+                  style: ctx.type.titleMediumEmphasized.copyWith(color: ctx.colors.onSurfaceVariant),
                 ),
               ),
               title: thread.senderName,

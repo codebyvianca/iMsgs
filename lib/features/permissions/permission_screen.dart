@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:msgs/features/inbox/inbox_screen.dart';
-import 'dart:math' as math;
 
 import 'package:msgs/ui/ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -233,92 +232,48 @@ class _OnboardingSwitcher extends StatelessWidget {
   }
 }
 
-/// Rotating Cookie12 (primaryContainer, 220dp) with a counter-rotating Sunny (primary, 120dp).
-/// 24s linear rotation; the whole thing breathes .96–1.04 over 2.2s.
-class _Hero extends StatefulWidget {
+/// Calm layered circular hero badge replacing the rotating Material 3 cookie stack.
+class _Hero extends StatelessWidget {
   const _Hero({required this.denied});
   final bool denied;
 
   @override
-  State<_Hero> createState() => _HeroState();
-}
-
-class _HeroState extends State<_Hero> with TickerProviderStateMixin {
-  late final _spin = AnimationController(vsync: this, duration: const Duration(seconds: 24));
-  late final _breathe = AnimationController(vsync: this, duration: const Duration(milliseconds: 2200));
-  bool _reduced = false;
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _reduced = Motion.reduced(context);
-    if (_reduced) {
-      _spin.stop();
-      _breathe.stop();
-    } else {
-      if (!_spin.isAnimating) _spin.repeat();
-      if (!_breathe.isAnimating) _breathe.repeat(reverse: true);
-    }
-  }
-
-  @override
-  void dispose() {
-    _spin.dispose();
-    _breathe.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final bg = widget.denied ? c.errorContainer : c.primaryContainer;
-    final fg = widget.denied ? c.error : c.primary;
-    final onFg = widget.denied ? c.onError : c.onPrimary;
-    return AnimatedBuilder(
-      animation: Listenable.merge([_spin, _breathe]),
-      builder: (context, _) {
-        final a = _reduced ? 0.0 : _spin.value * 2 * math.pi;
-        final s = _reduced ? 1.0 : .96 + .08 * Curves.easeInOut.transform(_breathe.value);
-        return Transform.scale(
-          scale: s,
-          child: SizedBox.square(
-            dimension: 220,
-            child: Stack(
-              alignment: Alignment.center,
-              children: [
-                Transform.rotate(
-                  angle: a,
-                  child: AnimatedContainer(
-                    duration: Motion.colour,
-                    width: 220,
-                    height: 220,
-                    decoration: ShapeDecoration(shape: CookieBorder.cookie12, color: bg),
-                  ),
-                ),
-                Transform.rotate(
-                  angle: -a * 1.5,
-                  child: AnimatedContainer(
-                    duration: Motion.colour,
-                    width: 120,
-                    height: 120,
-                    decoration: ShapeDecoration(shape: CookieBorder.sunny, color: fg),
-                  ),
-                ),
-                AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 220),
-                  transitionBuilder: (child, anim) => ScaleTransition(scale: anim, child: child),
-                  child: Icon(
-                    widget.denied ? Icons.lock_rounded : Icons.chat_bubble_rounded,
-                    key: ValueKey(widget.denied),
-                    size: 48,
-                    color: onFg,
-                  ),
-                ),
-              ],
+    final bg = denied ? c.errorContainer : c.primaryContainer;
+    final fg = denied ? c.error : c.primary;
+    final onFg = denied ? c.onError : c.onPrimary;
+    return SizedBox.square(
+      dimension: 156,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          AnimatedContainer(
+            duration: Motion.colour,
+            width: 156,
+            height: 156,
+            decoration: ShapeDecoration(
+              shape: CircleBorder(side: BorderSide(color: c.outlineVariant.withValues(alpha: .35), width: 1)),
+              color: bg.withValues(alpha: .65),
             ),
           ),
-        );
-      },
+          AnimatedContainer(
+            duration: Motion.colour,
+            width: 96,
+            height: 96,
+            decoration: ShapeDecoration(shape: Shapes.circle, color: fg),
+            child: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 200),
+              child: Icon(
+                denied ? Icons.lock_rounded : Icons.chat_bubble_rounded,
+                key: ValueKey(denied),
+                size: 40,
+                color: onFg,
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

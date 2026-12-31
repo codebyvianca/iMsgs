@@ -198,7 +198,7 @@ class _ComposerState extends State<Composer> {
                         RoundTonalButton(
                           icon: Icons.add_rounded,
                           label: 'Attach',
-                          size: 44,
+                          size: 48,
                           container: c.surfaceContainerHighest,
                           content: c.onSurfaceVariant,
                           onTap: _showAttachSheet,
@@ -218,9 +218,7 @@ class _ComposerState extends State<Composer> {
                               style: context.text.bodyLarge?.copyWith(color: c.onSurface),
                               decoration: InputDecoration(
                                 hintText: 'Text message',
-                                hintStyle: context.text.bodyLarge?.copyWith(
-                                  color: c.onSurfaceVariant.withValues(alpha: .6),
-                                ),
+                                hintStyle: context.text.bodyLarge?.copyWith(color: c.onSurfaceVariant),
                                 border: InputBorder.none,
                                 isCollapsed: true,
                               ),
@@ -234,6 +232,7 @@ class _ComposerState extends State<Composer> {
                               _charCountLabel,
                               style: context.type.labelMediumEmphasized.copyWith(
                                 color: over ? c.error : c.onSurfaceVariant,
+                                fontFeatures: kTabularNums,
                               ),
                             ),
                           ),
@@ -255,15 +254,15 @@ class _ComposerState extends State<Composer> {
                 semanticLabel: 'Send',
                 child: AnimatedContainer(
                   duration: Motion.colour,
-                  width: 56,
-                  height: 56,
+                  width: 48,
+                  height: 48,
                   decoration: ShapeDecoration(
-                    shape: _canSend ? CookieBorder.cookie9 : Shapes.circle,
+                    shape: Shapes.circle,
                     color: _canSend ? c.primary : c.surfaceContainerHigh,
                   ),
                   child: Icon(
-                    Icons.send_rounded,
-                    color: _canSend ? c.onPrimary : c.onSurfaceVariant.withValues(alpha: .6),
+                    Icons.arrow_upward_rounded,
+                    color: _canSend ? c.onPrimary : c.onSurfaceVariant,
                   ),
                 ),
               ),
@@ -292,15 +291,20 @@ class _AttachmentChip extends StatelessWidget {
           child: MmsImage(uri: uri, width: 84, height: 84, maxSide: 256, fit: BoxFit.cover),
         ),
         Positioned(
-          top: 4,
-          right: 4,
-          child: RoundTonalButton(
-            icon: Icons.close_rounded,
-            label: 'Remove photo',
-            size: 28,
-            container: c.inverseSurface.withValues(alpha: .8),
-            content: c.onInverseSurface,
-            onTap: onRemove,
+          top: -6,
+          right: -6,
+          child: SizedBox.square(
+            dimension: 44,
+            child: Center(
+              child: RoundTonalButton(
+                icon: Icons.close_rounded,
+                label: 'Remove photo',
+                size: 26,
+                container: c.inverseSurface.withValues(alpha: .88),
+                content: c.onInverseSurface,
+                onTap: onRemove,
+              ),
+            ),
           ),
         ),
       ],

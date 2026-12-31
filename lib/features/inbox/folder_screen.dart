@@ -41,26 +41,32 @@ class FolderScreen extends StatelessWidget {
                 final loaded = state is InboxLoaded ? state : null;
                 final threads = loaded == null ? const <ThreadModel>[] : folder.of(loaded);
                 return ListView(
-                  padding: EdgeInsets.fromLTRB(16, 4, 16, insets.bottom + 24),
+                  padding: EdgeInsets.fromLTRB(0, 4, 0, insets.bottom + 24),
                   children: [
                     if (folder == ThreadFolder.spam) ...[
-                      SettingsCard(
-                        children: [
-                          SettingsNavigateRow(
-                            icon: Icons.block_rounded,
-                            title: 'Blocked numbers',
-                            subtitle: 'Senders you won’t hear from',
-                            onTap: () => Navigator.push(
-                              context,
-                              MaterialPageRoute<void>(builder: (_) => const BlockedNumbersScreen()),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        child: SettingsCard(
+                          children: [
+                            SettingsNavigateRow(
+                              icon: Icons.block_rounded,
+                              title: 'Blocked numbers',
+                              subtitle: 'Senders you won’t hear from',
+                              onTap: () => Navigator.push(
+                                context,
+                                MaterialPageRoute<void>(builder: (_) => const BlockedNumbersScreen()),
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                       const SizedBox(height: 12),
                     ],
                     if (threads.isEmpty)
-                      EmptyStateCard(icon: folder.icon, text: folder.emptyText)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        child: EmptyStateCard(icon: folder.icon, text: folder.emptyText),
+                      )
                     else
                       for (final thread in threads)
                         ThreadCard(

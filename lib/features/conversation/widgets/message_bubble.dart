@@ -130,10 +130,10 @@ class _MessageBubbleState extends State<MessageBubble> {
           children: [
             DetailsHeader(
               badge: ShapeBox(
-                size: 52,
-                shape: CookieBorder.cookie7,
-                color: ctx.colors.tertiaryContainer,
-                child: Icon(icon, color: ctx.colors.onTertiaryContainer),
+                size: 48,
+                shape: Shapes.circle,
+                color: ctx.colors.primaryContainer,
+                child: Icon(icon, color: ctx.colors.onPrimaryContainer),
               ),
               title: title,
               subtitle: value,

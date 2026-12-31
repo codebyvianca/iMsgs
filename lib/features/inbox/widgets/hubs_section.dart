@@ -16,30 +16,33 @@ class HubsSection extends StatelessWidget {
         final otps = state is HubsLoaded ? state.activeOtps : const [];
         if (otps.isEmpty) return const SliverToBoxAdapter(child: SizedBox.shrink());
         return SliverToBoxAdapter(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const SectionHeading('Codes'),
-              SizedBox(
-                height: 128,
-                child: ListView.builder(
-                  scrollDirection: Axis.horizontal,
-                  clipBehavior: Clip.none,
-                  itemCount: otps.length,
-                  itemBuilder: (context, i) => SpringBuilder(
-                    from: 0,
-                    value: 1,
-                    spring: Motion.pillAppear,
-                    child: OtpCard(otpData: otps[i]),
-                    builder: (context, t, child) => Opacity(
-                      opacity: t.clamp(0.0, 1.0),
-                      child: Transform.translate(offset: Offset(24 * (1 - t), 0), child: child),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const SectionHeading('Codes'),
+                SizedBox(
+                  height: 112,
+                  child: ListView.builder(
+                    scrollDirection: Axis.horizontal,
+                    clipBehavior: Clip.none,
+                    itemCount: otps.length,
+                    itemBuilder: (context, i) => SpringBuilder(
+                      from: 0,
+                      value: 1,
+                      spring: Motion.pillAppear,
+                      child: OtpCard(otpData: otps[i]),
+                      builder: (context, t, child) => Opacity(
+                        opacity: t.clamp(0.0, 1.0),
+                        child: Transform.translate(offset: Offset(24 * (1 - t), 0), child: child),
+                      ),
                     ),
                   ),
                 ),
-              ),
-              const SectionHeading('Conversations'),
-            ],
+                const SectionHeading('Conversations'),
+              ],
+            ),
           ),
         );
       },

@@ -100,13 +100,18 @@ class _ComposeSheetState extends State<_ComposeSheet> {
   }
 
   Future<void> _load() async {
-    final contacts = await context.read<SmsRepository>().getContacts();
-    if (!mounted) return;
-    setState(() {
-      _all = contacts;
-      _filtered = contacts;
-      _loading = false;
-    });
+    try {
+      final contacts = await context.read<SmsRepository>().getContacts();
+      if (!mounted) return;
+      setState(() {
+        _all = contacts;
+        _filtered = contacts;
+        _loading = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _loading = false);
+    }
   }
 
   void _onQuery() {
@@ -269,25 +274,28 @@ class ExpressiveSearchField extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     return Container(
-      height: 56,
+      constraints: const BoxConstraints(minHeight: 52),
       decoration: ShapeDecoration(shape: Shapes.row, color: c.surfaceContainerHighest),
-      padding: const EdgeInsets.only(left: 16, right: 6),
+      padding: const EdgeInsets.only(left: 14, right: 4),
       child: Row(
         children: [
           Icon(Icons.search_rounded, color: c.onSurfaceVariant),
-          const SizedBox(width: 12),
+          const SizedBox(width: 10),
           Expanded(
-            child: TextField(
-              controller: controller,
-              autofocus: autofocus,
-              onSubmitted: onSubmitted,
-              textInputAction: TextInputAction.search,
-              style: context.text.bodyLarge?.copyWith(color: c.onSurface),
-              decoration: InputDecoration(
-                hintText: hint,
-                hintStyle: context.text.bodyLarge?.copyWith(color: c.onSurfaceVariant.withValues(alpha: .6)),
-                border: InputBorder.none,
-                isCollapsed: true,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              child: TextField(
+                controller: controller,
+                autofocus: autofocus,
+                onSubmitted: onSubmitted,
+                textInputAction: TextInputAction.search,
+                style: context.text.bodyLarge?.copyWith(color: c.onSurface),
+                decoration: InputDecoration(
+                  hintText: hint,
+                  hintStyle: context.text.bodyLarge?.copyWith(color: c.onSurfaceVariant),
+                  border: InputBorder.none,
+                  isCollapsed: true,
+                ),
               ),
             ),
           ),
@@ -295,13 +303,18 @@ class ExpressiveSearchField extends StatelessWidget {
             listenable: controller,
             builder: (context, _) => controller.text.isEmpty
                 ? const SizedBox(width: 10)
-                : RoundTonalButton(
-                    icon: Icons.close_rounded,
-                    label: 'Clear',
-                    size: 40,
-                    container: c.surfaceContainerHigh,
-                    content: c.onSurfaceVariant,
-                    onTap: controller.clear,
+                : SizedBox.square(
+                    dimension: 48,
+                    child: Center(
+                      child: RoundTonalButton(
+                        icon: Icons.close_rounded,
+                        label: 'Clear',
+                        size: 32,
+                        container: c.surfaceContainerHigh,
+                        content: c.onSurfaceVariant,
+                        onTap: controller.clear,
+                      ),
+                    ),
                   ),
           ),
         ],

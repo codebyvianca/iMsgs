@@ -34,8 +34,8 @@ class TransactionData {
   }
 }
 
-/// A bank transaction as a list tile: Cookie9 badge (primary = money in, error = money out),
-/// title, account, and the amount as the emphasized trailing value.
+/// A bank transaction as a calm Apple hairline list row: circular muted badge, label, account,
+/// and tabular trailing amount.
 class TransactionCard extends StatelessWidget {
   final TransactionData data;
 
@@ -44,50 +44,58 @@ class TransactionCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final accent = data.isCredit ? c.primary : c.error;
-    final onAccent = data.isCredit ? c.onPrimary : c.onError;
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 5),
-      child: Container(
-        padding: const EdgeInsets.fromLTRB(14, 14, 18, 14),
-        decoration: ShapeDecoration(
-          color: context.groupContainer.withValues(alpha: .94),
-          shape: Shapes.tile.copyWith(side: BorderSide(color: c.outlineVariant.withValues(alpha: .35), width: 1.25)),
-        ),
-        child: Row(
-          children: [
-            ShapeBox(
-              size: 48,
-              shape: CookieBorder.cookie9,
-              color: accent,
-              child: Icon(data.isCredit ? Icons.south_west_rounded : Icons.north_east_rounded, color: onAccent),
-            ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    data.isCredit ? 'Received' : 'Spent',
-                    style: context.type.titleMediumEmphasized.copyWith(color: c.onSurface),
-                  ),
-                  Text(
-                    data.accountOrEntity,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: context.text.bodyMedium?.copyWith(color: c.onSurfaceVariant),
-                  ),
-                ],
+    final badgeBg = data.isCredit ? c.tertiaryContainer : c.errorContainer;
+    final badgeFg = data.isCredit ? c.onTertiaryContainer : c.onErrorContainer;
+    final amountColor = data.isCredit ? c.tertiary : c.onSurface;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          child: Row(
+            children: [
+              ShapeBox(
+                size: 40,
+                shape: Shapes.circle,
+                color: badgeBg,
+                child: Icon(
+                  data.isCredit ? Icons.south_west_rounded : Icons.north_east_rounded,
+                  size: 20,
+                  color: badgeFg,
+                ),
               ),
-            ),
-            const SizedBox(width: 8),
-            Text(
-              '${data.isCredit ? '+' : '−'}₹${data.amount}',
-              style: context.type.headlineSmallEmphasized.copyWith(color: accent, fontFeatures: kTabularNums),
-            ),
-          ],
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      data.isCredit ? 'Received' : 'Spent',
+                      style: context.type.titleMediumEmphasized.copyWith(color: c.onSurface),
+                    ),
+                    Text(
+                      data.accountOrEntity,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: context.text.bodyMedium?.copyWith(color: c.onSurfaceVariant),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 12),
+              Text(
+                '${data.isCredit ? '+' : '−'}₹${data.amount}',
+                style: context.type.titleLargeEmphasized.copyWith(color: amountColor, fontFeatures: kTabularNums),
+              ),
+            ],
+          ),
         ),
-      ),
+        Container(
+          margin: const EdgeInsets.only(left: 68),
+          height: 0.5,
+          color: c.outlineVariant.withValues(alpha: .6),
+        ),
+      ],
     );
   }
 }

@@ -3,7 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:msgs/services/sms/categorization/otp_parser.dart';
 import 'package:msgs/ui/ui.dart';
 
-/// A one-time code. OTPs are "not yours" content, so they use the tertiary family.
+/// A one-time code card: calm tonal Apple surface with a circular key badge and tabular digits.
 class OtpCard extends StatelessWidget {
   final OtpData otpData;
 
@@ -22,19 +22,22 @@ class OtpCard extends StatelessWidget {
           showExpressiveSnack(context, 'Copied ${otpData.code}', aboveDock: true);
         },
         child: Container(
-          width: 172,
-          padding: const EdgeInsets.fromLTRB(14, 14, 14, 12),
-          decoration: ShapeDecoration(shape: Shapes.tile, color: c.tertiaryContainer),
+          width: 176,
+          padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+          decoration: ShapeDecoration(
+            shape: Shapes.tile.copyWith(side: BorderSide(color: c.outlineVariant.withValues(alpha: .5), width: 0.5)),
+            color: context.groupContainer,
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
                 children: [
                   ShapeBox(
-                    size: 30,
-                    shape: CookieBorder.cookie4,
-                    color: c.tertiary,
-                    child: Icon(Icons.key_rounded, size: 16, color: c.onTertiary),
+                    size: 26,
+                    shape: Shapes.circle,
+                    color: c.primaryContainer,
+                    child: Icon(Icons.key_rounded, size: 14, color: c.onPrimaryContainer),
                   ),
                   const SizedBox(width: 8),
                   Expanded(
@@ -42,7 +45,7 @@ class OtpCard extends StatelessWidget {
                       otpData.serviceName,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: context.type.labelLargeEmphasized.copyWith(color: c.onTertiaryContainer),
+                      style: context.type.labelLargeEmphasized.copyWith(color: c.onSurface),
                     ),
                   ),
                 ],
@@ -54,8 +57,8 @@ class OtpCard extends StatelessWidget {
                 child: Text(
                   otpData.code,
                   style: context.type.headlineMediumEmphasized.copyWith(
-                    color: c.onTertiaryContainer,
-                    letterSpacing: 2,
+                    color: c.primary,
+                    letterSpacing: 1.5,
                     fontFeatures: kTabularNums,
                   ),
                 ),
@@ -65,15 +68,19 @@ class OtpCard extends StatelessWidget {
                 children: [
                   Icon(
                     otpData.validity != null ? Icons.timer_outlined : Icons.content_copy_rounded,
-                    size: 14,
-                    color: c.onTertiaryContainer.withValues(alpha: .75),
+                    size: 13,
+                    color: c.onSurfaceVariant,
                   ),
                   const SizedBox(width: 4),
-                  Text(
-                    otpData.validity != null ? _remaining(otpData.validity!) : 'Tap to copy',
-                    style: context.text.labelMedium?.copyWith(
-                      color: c.onTertiaryContainer.withValues(alpha: .75),
-                      fontFeatures: kTabularNums,
+                  Expanded(
+                    child: Text(
+                      otpData.validity != null ? _remaining(otpData.validity!) : 'Tap to copy',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: context.text.labelMedium?.copyWith(
+                        color: c.onSurfaceVariant,
+                        fontFeatures: kTabularNums,
+                      ),
                     ),
                   ),
                 ],

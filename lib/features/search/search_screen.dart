@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:msgs/features/compose/compose_screen.dart' show ExpressiveSearchField;
@@ -98,11 +100,12 @@ class _Hint extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             SpringIn(
+              rotate: false,
               child: ShapeBox(
-                size: 96,
-                shape: CookieBorder.cookie12,
-                color: c.primaryContainer,
-                child: Icon(icon, size: 42, color: c.onPrimaryContainer),
+                size: 80,
+                shape: Shapes.circle,
+                color: c.surfaceContainerHigh,
+                child: Icon(icon, size: 36, color: c.onSurfaceVariant),
               ),
             ),
             const SizedBox(height: 20),
@@ -135,18 +138,34 @@ class _DeepSearchResultsState extends State<_DeepSearchResults> {
   List<ThreadModel>? _deepResults;
   bool _isSearching = false;
   int _generation = 0;
+  Timer? _debounce;
 
   @override
   void initState() {
     super.initState();
-    _performDeepSearch();
+    _scheduleDeepSearch(immediate: true);
   }
 
   @override
   void didUpdateWidget(_DeepSearchResults oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.searchTerm != widget.searchTerm) {
+      _scheduleDeepSearch();
+    }
+  }
+
+  @override
+  void dispose() {
+    _debounce?.cancel();
+    super.dispose();
+  }
+
+  void _scheduleDeepSearch({bool immediate = false}) {
+    _debounce?.cancel();
+    if (immediate) {
       _performDeepSearch();
+    } else {
+      _debounce = Timer(const Duration(milliseconds: 200), _performDeepSearch);
     }
   }
 
@@ -187,7 +206,7 @@ class _DeepSearchResultsState extends State<_DeepSearchResults> {
     }
 
     return ListView.builder(
-      padding: EdgeInsets.fromLTRB(16, 4, 16, 24 + MediaQuery.paddingOf(context).bottom),
+      padding: EdgeInsets.fromLTRB(0, 4, 0, 24 + MediaQuery.paddingOf(context).bottom),
       itemCount: results.length,
       itemBuilder: (context, index) {
         final thread = results[index];

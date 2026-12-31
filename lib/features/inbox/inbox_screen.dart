@@ -419,7 +419,7 @@ class _InboxScreenState extends State<InboxScreen> with WidgetsBindingObserver {
 
   EdgeInsets _listPadding() {
     final insets = MediaQuery.paddingOf(context);
-    return EdgeInsets.fromLTRB(16, insets.top + 64, 16, kDockReserve + insets.bottom + 24);
+    return EdgeInsets.fromLTRB(0, insets.top + 60, 0, kDockReserve + insets.bottom + 24);
   }
 
   Widget _threadList({
@@ -433,32 +433,35 @@ class _InboxScreenState extends State<InboxScreen> with WidgetsBindingObserver {
   }) {
     final c = context.colors;
     final selectedVisible = threads.where((t) => _selectedAddresses.contains(t.address)).length;
-    final header = _isSelecting
-        ? ScreenHeader(
-            title: '${_selectedAddresses.length} selected',
-            subtitle: 'Tap to select more',
-            trailing: [
-              RoundTonalButton(
-                icon: selectedVisible == threads.length ? Icons.deselect_rounded : Icons.select_all_rounded,
-                label: selectedVisible == threads.length ? 'Deselect all' : 'Select all',
-                onTap: () => _toggleSelectAll(threads),
-              ),
-              RoundTonalButton(
-                icon: Icons.mark_chat_read_outlined,
-                label: 'Mark selected as read',
-                onTap: () => _markSelectedRead(allThreads),
-              ),
-              RoundTonalButton(icon: Icons.archive_outlined, label: 'Archive selected', onTap: _archiveSelected),
-              RoundTonalButton(
-                icon: Icons.delete_outline_rounded,
-                label: 'Delete selected',
-                container: c.errorContainer,
-                content: c.onErrorContainer,
-                onTap: () => _confirmBatchDelete(allThreads),
-              ),
-            ],
-          )
-        : ScreenHeader(title: title, subtitle: subtitle);
+    final header = Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      child: _isSelecting
+          ? ScreenHeader(
+              title: '${_selectedAddresses.length} selected',
+              subtitle: 'Tap to select more',
+              trailing: [
+                RoundTonalButton(
+                  icon: selectedVisible == threads.length ? Icons.deselect_rounded : Icons.select_all_rounded,
+                  label: selectedVisible == threads.length ? 'Deselect all' : 'Select all',
+                  onTap: () => _toggleSelectAll(threads),
+                ),
+                RoundTonalButton(
+                  icon: Icons.mark_chat_read_outlined,
+                  label: 'Mark selected as read',
+                  onTap: () => _markSelectedRead(allThreads),
+                ),
+                RoundTonalButton(icon: Icons.archive_outlined, label: 'Archive selected', onTap: _archiveSelected),
+                RoundTonalButton(
+                  icon: Icons.delete_outline_rounded,
+                  label: 'Delete selected',
+                  container: c.errorContainer,
+                  content: c.onErrorContainer,
+                  onTap: () => _confirmBatchDelete(allThreads),
+                ),
+              ],
+            )
+          : ScreenHeader(title: title, subtitle: subtitle),
+    );
 
     return CustomScrollView(
       key: PageStorageKey(key),
@@ -474,7 +477,9 @@ class _InboxScreenState extends State<InboxScreen> with WidgetsBindingObserver {
               else
                 const SliverToBoxAdapter(child: SizedBox(height: 12)),
               if (threads.isEmpty)
-                SliverToBoxAdapter(child: empty)
+                SliverToBoxAdapter(
+                  child: Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: empty),
+                )
               else
                 SliverList.builder(
                   itemCount: threads.length,
@@ -513,7 +518,10 @@ class _InboxScreenState extends State<InboxScreen> with WidgetsBindingObserver {
               sliver: SliverMainAxisGroup(
                 slivers: [
                   const SliverToBoxAdapter(
-                    child: ScreenHeader(title: 'Money', subtitle: 'From your bank texts'),
+                    child: Padding(
+                      padding: EdgeInsets.symmetric(horizontal: 12),
+                      child: ScreenHeader(title: 'Money', subtitle: 'From your bank texts'),
+                    ),
                   ),
                   const SliverToBoxAdapter(child: SizedBox(height: 12)),
                   if (state is! HubsLoaded)
@@ -525,9 +533,12 @@ class _InboxScreenState extends State<InboxScreen> with WidgetsBindingObserver {
                     )
                   else if (txns.isEmpty)
                     const SliverToBoxAdapter(
-                      child: EmptyStateCard(
-                        icon: Icons.account_balance_wallet_outlined,
-                        text: 'Payments and bank alerts will show up here.',
+                      child: Padding(
+                        padding: EdgeInsets.symmetric(horizontal: 16),
+                        child: EmptyStateCard(
+                          icon: Icons.account_balance_wallet_outlined,
+                          text: 'Payments and bank alerts will show up here.',
+                        ),
                       ),
                     )
                   else
@@ -562,7 +573,6 @@ class _TopRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
     return Row(
       children: [
         AnimatedSwitcher(
@@ -591,20 +601,16 @@ class _TopRow extends StatelessWidget {
             ignoring: selecting,
             child: Row(
               children: [
-                RoundTonalButton(
+                GlassRoundButton(
                   icon: Icons.inventory_2_outlined,
                   label: 'Archived and spam',
                   onTap: onFolders,
-                  container: c.surfaceContainerHigh,
-                  content: c.onSurface,
                 ),
-                const SizedBox(width: 8),
-                RoundTonalButton(
+                const SizedBox(width: 4),
+                GlassRoundButton(
                   icon: Icons.settings_outlined,
                   label: 'Settings',
                   onTap: onSettings,
-                  container: c.surfaceContainerHigh,
-                  content: c.onSurface,
                 ),
               ],
             ),
