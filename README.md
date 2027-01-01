@@ -92,7 +92,7 @@ cd iMsgs
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
-Stack: Kotlin 2.4 · Jetpack Compose (BOM `2026.09.00`) · Glasmio `0.1.7` (`glasmio-icons` excluded) · `kotlinx.serialization` · Gradle 9.8.2 · AGP 9.4.1 · `minSdk 26` / `targetSdk 36`.
+Stack: Kotlin 2.4 · Jetpack Compose (BOM `2026.09.00`) · Glasmio `0.1.7` (`glasmio-icons` excluded) · `kotlinx.serialization` · Gradle 9.8.2 · AGP 9.4.1 · `minSdk 31` (Android 12+) / `targetSdk 36`.
 
 ---
 

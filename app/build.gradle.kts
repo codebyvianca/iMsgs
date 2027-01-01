@@ -10,10 +10,10 @@ android {
 
     defaultConfig {
         applicationId = "com.msgs.ndev.app"
-        minSdk = 26
+        minSdk = 31
         targetSdk = 36
-        versionCode = 5
-        versionName = "2.0.0-native"
+        versionCode = 6
+        versionName = "2.0.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
