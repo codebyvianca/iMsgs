@@ -227,7 +227,9 @@ fun InboxShell(
         }
         val q = searchQuery.trim()
         if (q.isEmpty()) base
-        else base.filter { t ->
+        else (snapshot.threads + snapshot.archived + snapshot.spam)
+            .distinctBy { it.normalizedAddress }
+            .filter { t ->
             t.senderName.contains(q, ignoreCase = true) ||
                 t.address.contains(q, ignoreCase = true) ||
                 t.lastMessage.contains(q, ignoreCase = true) ||

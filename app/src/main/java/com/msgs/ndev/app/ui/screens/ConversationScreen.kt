@@ -827,7 +827,7 @@ private fun MessageRow(
                     .background(bubbleBg)
                     .then(
                         when {
-                            highlighted -> Modifier.border(2.dp, colors.accent, shape)
+                            highlighted -> Modifier.border(2.dp, if (msg.isMe) colors.label else colors.accent, shape)
                             !msg.isMe && !msg.failed -> Modifier.border(0.5.dp, colors.separator, shape)
                             else -> Modifier
                         },
