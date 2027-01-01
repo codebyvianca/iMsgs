@@ -84,8 +84,8 @@ Tests live in `native/app/src/test/java/com/msgs/ndev/app/` (parser rules, India
 Requires **JDK 21** and **Android SDK (API 37.1)**.
 
 ```bash
-git clone https://github.com/workbydivyanshu/Messages-FlutterApp.git
-cd Messages-FlutterApp/native
+git clone https://github.com/workbydivyanshu/iMsgs.git
+cd iMsgs/native
 
 # Unit tests + debug APK
 ./gradlew :app:testDebugUnitTest :app:assembleDebug

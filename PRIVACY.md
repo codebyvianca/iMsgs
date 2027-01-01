@@ -40,4 +40,4 @@ Updates to this policy will be committed directly to this file in the repository
 
 ## Contact
 
-Open an issue at [workbydivyanshu/Messages-FlutterApp](https://github.com/workbydivyanshu/Messages-FlutterApp/issues).
+Open an issue at [workbydivyanshu/iMsgs](https://github.com/workbydivyanshu/iMsgs/issues).
