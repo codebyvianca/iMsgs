@@ -145,8 +145,11 @@ fun SettingsScreen(
     var showKeywords by remember { mutableStateOf(false) }
     var newKeywordInput by remember { mutableStateOf("") }
     var showScheduled by remember { mutableStateOf(false) }
-    var scheduledList by remember { mutableStateOf(ScheduledMessageStore(context).loadAll()) }
+    var scheduledList by remember { mutableStateOf<List<com.msgs.ndev.app.data.ScheduledSms>>(emptyList()) }
     var blockedNumbers by remember { mutableStateOf<List<String>>(emptyList()) }
+    LaunchedEffect(Unit) {
+        scheduledList = withContext(Dispatchers.IO) { ScheduledMessageStore(context).loadAll() }
+    }
     var newBlockInput by remember { mutableStateOf("") }
     var showEditName by remember { mutableStateOf(false) }
     var nameDraft by remember(settings.profileName) { mutableStateOf(settings.profileName) }

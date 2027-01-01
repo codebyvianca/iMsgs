@@ -133,12 +133,22 @@ fun ConversationScreen(
     val colors = MessagesTheme.colors
     val scope = rememberCoroutineScope()
     val backdrop = rememberGlasmioBackdrop()
-    val activeSims = remember(context) { SimManager.activeSims(context) }
-    var selectedSimId by remember(preferredSimId, activeSims) {
-        mutableStateOf(SimManager.resolveSubscriptionId(preferredSimId, activeSims))
+    val activeSims = remember { mutableStateOf<List<com.msgs.ndev.app.SimInfo>>(emptyList()) }
+    var selectedSimId by remember(preferredSimId) {
+        mutableStateOf(preferredSimId)
     }
     var scheduledItems by remember(thread.normalizedAddress) {
-        mutableStateOf(ScheduledMessageStore(context).forAddress(thread.address))
+        mutableStateOf<List<ScheduledSms>>(emptyList())
+    }
+    LaunchedEffect(thread.normalizedAddress) {
+        val loadedSims = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            SimManager.activeSims(context)
+        }
+        activeSims.value = loadedSims
+        selectedSimId = SimManager.resolveSubscriptionId(preferredSimId, loadedSims)
+        scheduledItems = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            ScheduledMessageStore(context).forAddress(thread.address)
+        }
     }
     var draft by remember(thread.normalizedAddress) { mutableStateOf(thread.prefs.draft) }
     var attachments by remember { mutableStateOf<List<Uri>>(emptyList()) }
@@ -247,7 +257,7 @@ fun ConversationScreen(
                         isFirst = isFirstInGroup,
                         isLast = isLastInGroup,
                         showDelivered = msg.delivered && msg.id == lastSentId,
-                        simLabel = if (isLastInGroup) SimManager.labelForSubscriptionId(msg.subscriptionId, activeSims) else null,
+                        simLabel = if (isLastInGroup) SimManager.labelForSubscriptionId(msg.subscriptionId, activeSims.value) else null,
                         scamWarning = scam,
                         onLongPress = { selectedMessage = msg },
                         onRetry = if (msg.failed) {
@@ -448,13 +458,13 @@ fun ConversationScreen(
                     )
                 }
             }
-            if (activeSims.size >= 2) {
+            if (activeSims.value.size >= 2) {
                 Row(
                     modifier = Modifier.padding(bottom = 6.dp),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    activeSims.forEach { sim ->
+                    activeSims.value.forEach { sim ->
                         val active = sim.subscriptionId == selectedSimId
                         Row(
                             modifier = Modifier

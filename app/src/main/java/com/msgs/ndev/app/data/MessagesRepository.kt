@@ -54,6 +54,7 @@ class MessagesRepository(
 
     private val bitmapCache = object : LruCache<String, Bitmap>(64) {}
     private val cacheDb = LocalCacheDb(context)
+    private var lastCacheSignature: Int = 0
     private val syncMutex = Mutex()
     private val mainHandler = Handler(Looper.getMainLooper())
     private var pendingChangeRunnable: Runnable? = null
@@ -192,7 +193,11 @@ class MessagesRepository(
                 allThreads.filter { it.prefs.muted || it.prefs.spam }.map { it.address },
             )
 
-            cacheDb.replaceMessages(messages)
+            val cacheSig = messages.hashCode()
+            if (cacheSig != lastCacheSignature) {
+                cacheDb.replaceMessages(messages)
+                lastCacheSignature = cacheSig
+            }
             cacheDb.upsertContacts(newlyResolved)
 
             _snapshot.value = InboxSnapshot(

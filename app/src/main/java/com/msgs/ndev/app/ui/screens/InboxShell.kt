@@ -231,6 +231,9 @@ fun InboxShell(
     val pinnedThreads = remember(visibleThreads, section, searchQuery) {
         if (section == InboxSection.CHATS && searchQuery.isBlank()) visibleThreads.filter { it.prefs.pinned } else emptyList()
     }
+    val nonPinnedThreads = remember(visibleThreads, pinnedThreads) {
+        if (pinnedThreads.isEmpty()) visibleThreads else visibleThreads.filterNot { it.prefs.pinned }
+    }
 
     Box(modifier = Modifier.fillMaxSize().background(colors.background)) {
         Row(modifier = Modifier.fillMaxSize()) {
@@ -444,10 +447,7 @@ fun InboxShell(
                                     }
 
                                     else -> {
-                                        val listThreads = if (pinnedThreads.isNotEmpty()) {
-                                            visibleThreads.filterNot { it.prefs.pinned }
-                                        } else visibleThreads
-                                        if (listThreads.isEmpty()) {
+                                        if (nonPinnedThreads.isEmpty()) {
                                             item {
                                                 EmptyHint(
                                                     when {
@@ -460,11 +460,11 @@ fun InboxShell(
                                                 )
                                             }
                                         } else {
-                                            itemsIndexed(listThreads, key = { _, t -> t.normalizedAddress }) { idx, thread ->
+                                            itemsIndexed(nonPinnedThreads, key = { _, t -> t.normalizedAddress }) { idx, thread ->
                                                 ThreadListRow(
                                                     thread = thread,
                                                     repository = repository,
-                                                    showDivider = idx < listThreads.lastIndex,
+                                                    showDivider = idx < nonPinnedThreads.lastIndex,
                                                     onClick = { onOpenThread(thread) },
                                                     onLongPress = { actionThread = thread },
                                                 )
