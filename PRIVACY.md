@@ -1,45 +1,43 @@
 # Privacy Policy
 
-Messages for Android · Last updated December 23, 2026
+**iMsgs** for Android · Last updated January 1, 2027
 
 ## Overview
 
-Messages ("the App") is a smart SMS, MMS and transaction client for Android. Your privacy is important to us. This policy explains what data the App accesses, how it is used, and your rights regarding that data.
+iMsgs ("the App") is a private SMS, MMS, and on-device transaction client for Android (`com.msgs.ndev.app`). Your privacy is the core design constraint: everything runs locally on your phone.
 
 ## Data collection and processing
 
-The App does **not** collect, transmit, or store any personal data on external servers. All message processing, categorization, OTP detection, and transaction parsing happens **entirely on your device**.
+The App does **not** collect, transmit, or store any personal data on external servers. All message processing, categorization, OTP detection, scam warnings, and INR transaction parsing happen **entirely on your device**.
 
-We never receive your messages. Texts and photo messages (MMS) that you send or receive travel over your mobile carrier's network, as with any SMS app.
+Texts and photo messages (MMS) that you send or receive travel only over your mobile carrier's network, as with any SMS app.
 
 ## Permissions
 
-- **SMS and MMS (read, receive, send, write):** to show your inbox, receive new texts and photo messages, and send the ones you write.
-- **Contacts:** to show names instead of phone numbers, and to hand a number to your contacts app when you choose to save it.
-- **Notifications:** to tell you about new messages, with quick reply and a button to copy one-time codes.
-- **Vibration:** for haptic feedback and alerts.
-- **Default SMS app:** Android asks you to choose the App as the default before it can send messages and manage your inbox.
+- **SMS and MMS (read, receive, send, write):** to show your inbox, receive new texts and photo messages, and send replies.
+- **Contacts:** to display names and contact photos from your local address book.
+- **Notifications:** to alert you to new messages with Quick Reply, Copy OTP, and async Mark Read actions.
+- **Vibration:** for alerts and feedback.
+- **Default SMS app:** required by Android to receive messages in the background, manage inbox read state, delete threads, and use the system block list.
 
-## Local storage
+Photos are selected through Android's system photo picker — no broad storage permission is requested.
 
-The App uses an on-device database (Isar) to cache and index your messages locally for fast search and categorization. This data never leaves your device and is only accessible by the App itself.
+## Local storage & backups
+
+The App reads messages from Android's local SMS/MMS providers and stores lightweight preferences (theme, layout, pins, mutes, drafts) strictly in app-private storage with **`android:allowBackup="false"`** so nothing is opted into cloud backup.
 
 ## Third-party services
 
-The App does not integrate with any third-party analytics, advertising, or tracking services. There are no external SDKs that collect user data.
+The App integrates no analytics, advertising, crash reporting, or tracking SDKs.
 
 ## Security
 
-Since the App keeps its data on your device, your messages and financial information are protected by your device's own security mechanisms (encryption, lock screen, etc.).
-
-## Children's privacy
-
-The App does not knowingly collect any information from children under 13. Since no data is collected from any user, this policy applies equally to all age groups.
+Your messages and financial summaries remain protected by your device's own encryption and lock screen.
 
 ## Changes to this policy
 
-We may update this Privacy Policy from time to time. Any changes will be reflected on this page with an updated revision date.
+Updates to this policy will be committed directly to this file in the repository.
 
 ## Contact
 
-Questions about this policy? Email kvenkatanajeer@gmail.com.
+Open an issue at [workbydivyanshu/Messages-FlutterApp](https://github.com/workbydivyanshu/Messages-FlutterApp/issues).

@@ -1,6 +1,6 @@
 # iMsgs
 
-![iMsgs: private SMS with Liquid Glass on Android](screenshots/banner.png)
+![iMsgs: Private SMS & Liquid Glass for Android](screenshots/banner.png)
 
 [![Kotlin](https://img.shields.io/badge/Kotlin-2.4-7F52FF?style=for-the-badge&logo=kotlin&logoColor=white)](https://kotlinlang.org)
 [![Jetpack Compose](https://img.shields.io/badge/Jetpack_Compose-Android_17-4285F4?style=for-the-badge&logo=jetpackcompose&logoColor=white)](https://developer.android.com/compose)
@@ -9,86 +9,65 @@
 
 **iMsgs** is a fast, private, Apple-inspired SMS & MMS app for Android built in native **Kotlin + Jetpack Compose** with real **Glasmio Liquid Glass** optics in a calm **Sage + Cream** light & dark palette.
 
-Everything runs **100% on-device** — OTP extraction, bank/UPI Money summaries, scam detection, and local backups never leave your phone (`android:allowBackup="false"`).
+Everything runs **100% on-device** — OTP extraction, bank/UPI Money summaries, scam warnings, and local JSON backup export/import never leave your phone (`android:allowBackup="false"`).
 
-**[Fork & Source (`workbydivyanshu/Messages-FlutterApp`)](https://github.com/workbydivyanshu/Messages-FlutterApp)** ·
+**[Source (`workbydivyanshu/Messages-FlutterApp`)](https://github.com/workbydivyanshu/Messages-FlutterApp)** ·
+[Features](#features) ·
+[Getting started](#getting-started) ·
 [Privacy policy](PRIVACY.md)
 
 ---
 
-## Highlights (Native Android — `native/`)
+## Preview
 
-- **Glasmio Liquid Glass Chrome** — Real `LayerBackdrop` frosted blur, refraction, `Highlight.Default` specular rims, inner shadows, and dynamic **Clear ↔ Tinted** control across the floating dock, top pills, conversation header/composer, and in-window menus (zero cross-window ghost bleed).
-- **Sage + Cream Light & Dark Mode** — Carefully tuned WCAG-compliant palette with custom typography and `tabular-nums` alignment.
-- **Undo Send (3s)** — Cancelable `"Sending in 3s…"` pill right above the composer that restores both text and attachments on Undo and preserves drafts if you navigate away.
-- **Smart Money Tab** — Segmented **Day / Week / Month** summary card with **Received**, **Spent**, **Net**, and exact Indian lakh/crore INR formatting (`₹1,25,000.50`). Hardened parser filters out promotional senders, offer prefixes, `"OTP sent"`, and balance lines.
-- **Smart Codes & Safety** — Active OTP extraction with one-tap copy, phishing/scam warnings, and system block-list integration.
-- **Production Notifications** — Inline **Quick Reply**, one-tap **Copy OTP**, async **Mark Read** (`goAsync()`), and **active-conversation suppression** so you never get pinged for the thread you're reading.
-- **Quik-Inspired Performance** — `180ms` debounced `ContentObserver`, `Mutex`-guarded SMS sync, dynamic `onSizeChanged` floating composer clearance, `BubbleUtils` grouping, and `BackupHelper` local JSON export/import.
-- **Every-Launch Default SMS Prompt** — Prompts with a Glasmio modal until granted, with a persistent banner when declined for the session and live `ON_RESUME` refresh.
+![iMsgs showcase: Inbox & Codes, Smart Money, and Conversation with 3s Undo Send](screenshots/showcase.png)
 
----
+![iMsgs Settings: Clear to Tinted glass slider, Sage + Cream light and dark mode, alternate app icons](screenshots/settings_showcase.png)
 
-## Screenshots
-
-> Fresh redacted screenshots of **iMsgs** (with no personal phone numbers or real SMS content) will be added soon.
+<sub>All visuals use synthetic demo data — zero personal contacts, numbers, or real SMS messages.</sub>
 
 ---
 
 ## Features
 
+All features below live in the native Android app under `native/`.
+
+**Glass & Design**
+- **Glasmio-only Liquid Glass chrome** — Real `LayerBackdrop` blur, refraction, `Highlight.Default` specular rims, inner shadows, and outer shadows across the floating dock, top action pills, conversation header/composer, and in-window menus (zero cross-window ghost bleed).
+- **Dynamic Clear ↔ Tinted control** — Smooth slider adjusting blur radius, refraction depth, and surface tint live.
+- **Sage + Cream Light & Dark Mode** — System / Light / Dark switcher with WCAG-checked contrast, `Google Sans Flex`, and `tabular-nums` alignment.
+- **Alternate launcher icons** — Choose between **Sage**, **Obsidian**, **Glass**, and **Mint** inside Settings.
+- **Flexible layouts & accessibility** — Portrait toolbar (`Compact`, `Bottom`, `Top`), landscape layout (`Compact`, `Bottom`, `Top`, `Vertical tabs`), landscape sidebar toggle, and **Reduce motion** mode.
+
 **Messaging**
-- Full SMS client that can be set as the default SMS app, with conversation history, read state
-  and multi-select.
-- MMS: attach up to three photos from the system photo picker. Images are compressed to your
-  carrier's size limit. Incoming MMS are downloaded and stored when Messages is the default app.
-- Attach a contact from the system contact picker; it is sent as a plain-text name and number,
-  which every phone can read.
-- Drafts: unsent text is kept per conversation and shown as "Draft" in the inbox.
-- Delivery state on outgoing messages ("Sending", "Not sent", "Delivered"). Delivery reports can
-  be turned off in Settings.
-- Notifications with inline quick reply and a one-tap "Copy OTP" action. A conversation's
-  notification clears when you read it.
-- Search across sender names, numbers and every message body.
+- **Full Default SMS App** — Prompts with a Glasmio modal on launch until granted, with a persistent banner when declined for the session and live `ON_RESUME` refresh.
+- **3-second Undo Send** — Cancelable `"Sending in 3s…"` pill above the composer restores text and attachments on Undo; navigating away saves the unsent text back to your draft so nothing is dropped.
+- **MMS photos** — Attach up to 3 images through Android's system photo picker (zero storage permission needed).
+- **Drafts, delivery reports & search** — Per-thread drafts, optional delivery reports, and fast search across names, numbers, and message bodies.
+- **Share & copy** — Copy phone numbers and share message text to other apps directly from a conversation.
 
-**Organising conversations**
-- **Pin** conversations to the top of the inbox.
-- **Archive** conversations to hide them without deleting; a new message brings one back unless
-  it is muted.
-- **Mute** a conversation to stop its notifications.
-- **Swipe actions:** swipe right to archive, swipe left to delete.
-- Archived and Spam folders, reached from the button next to Settings.
+**Smart Inbox (100% On-Device)**
+- **Money tab** — Segmented **Day / Week / Month** summary card showing **Received**, **Spent**, **Net**, and transaction count with exact Indian lakh/crore INR grouping (`₹1,25,000.50`). Hardened parser ignores promotional senders (`-P`), offer prefixes, `"OTP sent"`, and `Avl Bal:` lines, picking the amount closest to the debit/credit verb.
+- **Codes tab & Inbox strip** — Extracts active OTP codes with service name and expiry countdown; one tap copies the code.
+- **Unread tab** — Dedicated tab with live badge count on the floating dock.
+- **Organising** — Pin conversations to the top, Archive, Mute, Mark read/unread, Report spam, and Delete.
 
-**Safety**
-- **Block numbers** using Android's system block list, shared with the Phone app, so blocked
-  senders can't text or call. Blocked conversations leave the inbox and come back if you
-  unblock. Manage the list in Settings → Blocked numbers.
-- **Report spam** to move a conversation to the Spam folder, where it never notifies.
-- **Scam warnings:** messages with phishing-style links (throwaway domains, IP addresses,
-  look-alike domains) or fake KYC, parcel and prize texts with links from unknown numbers are
-  flagged, and opening their links asks for confirmation. Saved contacts are never flagged.
-- **Share contact:** send a conversation's name and number to another app.
+**Notifications & Safety**
+- **Inline Quick Reply**, **one-tap Copy OTP**, and **async Mark Read** (`goAsync()` off the main thread).
+- **Active-conversation suppression** — Never pings you with a banner for the thread you already have open.
+- **Promotional & silenced filtering** — DLT promotional IDs ending in `-P`, muted threads, and spam threads stay quiet.
+- **System block list** — Manages blocked numbers through Android's shared block list.
+- **Scam link warnings** — Flags phishing-style links (throwaway TLDs, raw IP URLs, fake KYC/parcel/prize lures) from unknown senders; saved contacts are never flagged.
 
-**Smart inbox (all on-device)**
-- **Codes:** active one-time passwords appear at the top of the inbox with the service name and
-  time remaining, and disappear when they expire. Tap a code to copy it.
-- **Money:** amounts, debits, credits and account endings are extracted from bank texts.
-- **Unread:** a dedicated tab, with a count badge on the dock.
-- Promotional senders (DLT IDs ending in `-P`) are kept out of notifications.
-
-**Design**
-- Material 3 Expressive: Google Sans Flex with optical sizing, expressive shapes, spring motion,
-  and a floating glass navigation dock.
-- Wallpaper colours on Android 12+, read natively from the system (exact system colour roles on
-  Android 14+), or one of nine preset palettes.
-- Light, dark and pure-black (OLED) themes, edge to edge.
+**Quik-Inspired Performance & Local Storage**
+- `180ms` debounced `ContentObserver` + `Mutex`-guarded SMS sync so bulk updates never hammer `Dispatchers.IO`.
+- Dynamic `onSizeChanged` floating composer clearance so the newest bubble never hides behind multi-line drafts, attachments, or Undo Send.
+- Memoized Money tab aggregation hoisted above `LazyColumn`.
+- `BubbleUtils` 5-minute same-sender grouping helper and `BackupHelper` local JSON export/import.
 
 ---
 
 ## Architecture
-
-The app follows a feature-driven structure, with a shared design system and a native Android
-layer for everything the SMS and MMS providers require.
 
 ```mermaid
 graph TD
@@ -97,15 +76,15 @@ graph TD
     App --> Data
 
     subgraph Glass [ui/glass + ui/theme]
-        Glasmio[Glasmio LayerBackdrop + Theme]
-        Controls[In-window menus, dock, pills]
+        Glasmio[Glasmio LayerBackdrop + GlasmioTheme]
+        Controls[Dock, pills, in-window menus]
     end
 
     subgraph Screens [ui/screens]
         Inbox[InboxShell + Money tab]
         Conversation[Conversation + Undo Send]
         Onboarding[Onboarding + Default SMS Prompt]
-        Settings[Settings + Clear ↔ Tinted]
+        Settings[Settings + Clear-to-Tinted]
     end
 
     subgraph Data [data + receivers]
@@ -129,7 +108,7 @@ graph TD
 
 - **UI:** Native **Kotlin 2.4** + **Jetpack Compose** (Compose BOM `2026.09.00`)
 - **Glass engine:** [Glasmio](https://github.com/NEORUAA/Glasmio) (`glasmio-ui:0.1.7`, SF Symbols icon pack excluded)
-- **Serialization:** `kotlinx.serialization` JSON (local backup & thread prefs)
+- **Serialization:** `kotlinx.serialization` JSON (local backup & thread preferences)
 - **Android build:** Gradle 9.8.2, AGP 9.4.1, JDK 21, `compileSdk 37.1`, `minSdk 26`, `targetSdk 36`
 
 ---
