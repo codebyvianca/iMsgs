@@ -584,6 +584,8 @@ fun ConversationScreen(
                         .background(if (canSend) colors.accent else colors.tertiaryBackground)
                         .combinedClickable(
                             enabled = canSend,
+                            onClickLabel = "Send message",
+                            onLongClickLabel = "Schedule message",
                             onLongClick = {
                                 if (draft.isNotBlank()) showScheduleDialog = true
                             },

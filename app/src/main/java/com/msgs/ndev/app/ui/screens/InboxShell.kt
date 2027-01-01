@@ -688,7 +688,7 @@ private fun FloatingToolbarCluster(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Icon(tabs[selectedIdx].selectedIcon, contentDescription = null, tint = colors.accent, modifier = Modifier.size(17.dp))
+            Icon(tabs[selectedIdx].selectedIcon, contentDescription = tabs[selectedIdx].label, tint = colors.accent, modifier = Modifier.size(17.dp))
             Text(tabs[selectedIdx].label, color = colors.label, style = MessagesType.headline.copy(fontSize = 14.sp))
             Icon(
                 Icons.Rounded.MoreHoriz,
