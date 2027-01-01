@@ -154,6 +154,16 @@ fun InboxShell(
     }
     var actionThread by remember { mutableStateOf<ThreadItem?>(null) }
     var moneyPeriodDays by remember { mutableStateOf(30) }
+    val moneyPeriodTxns = remember(snapshot.transactions, moneyPeriodDays) {
+        val cutoffMs = System.currentTimeMillis() - moneyPeriodDays * 86_400_000L
+        snapshot.transactions.filter { it.timestampMs >= cutoffMs }
+    }
+    val moneyReceived = remember(moneyPeriodTxns) {
+        moneyPeriodTxns.filter { it.isCredit }.sumOf { Parsers.parseAmountValue(it.amount) }
+    }
+    val moneySpent = remember(moneyPeriodTxns) {
+        moneyPeriodTxns.filterNot { it.isCredit }.sumOf { Parsers.parseAmountValue(it.amount) }
+    }
     val listState = rememberLazyListState()
 
     BackHandler(enabled = actionThread != null || menuExpanded || searchMode || section != InboxSection.CHATS) {
@@ -385,20 +395,16 @@ fun InboxShell(
 
                                 when (section) {
                                     InboxSection.MONEY -> {
-                                        val cutoffMs = System.currentTimeMillis() - moneyPeriodDays * 86_400_000L
-                                        val periodTxns = snapshot.transactions.filter { it.timestampMs >= cutoffMs }
-                                        val totalReceived = periodTxns.filter { it.isCredit }.sumOf { Parsers.parseAmountValue(it.amount) }
-                                        val totalSpent = periodTxns.filterNot { it.isCredit }.sumOf { Parsers.parseAmountValue(it.amount) }
                                         item(key = "money_summary") {
                                             MoneySummaryCard(
                                                 selectedDays = moneyPeriodDays,
-                                                received = totalReceived,
-                                                spent = totalSpent,
-                                                count = periodTxns.size,
+                                                received = moneyReceived,
+                                                spent = moneySpent,
+                                                count = moneyPeriodTxns.size,
                                                 onSelectDays = { moneyPeriodDays = it },
                                             )
                                         }
-                                        if (periodTxns.isEmpty()) {
+                                        if (moneyPeriodTxns.isEmpty()) {
                                             item {
                                                 EmptyHint(
                                                     if (snapshot.transactions.isEmpty()) {
@@ -409,8 +415,8 @@ fun InboxShell(
                                                 )
                                             }
                                         } else {
-                                            itemsIndexed(periodTxns, key = { _, t -> t.id }) { idx, txn ->
-                                                TransactionRow(txn, showDivider = idx < periodTxns.lastIndex)
+                                            itemsIndexed(moneyPeriodTxns, key = { _, t -> t.id }) { idx, txn ->
+                                                TransactionRow(txn, showDivider = idx < moneyPeriodTxns.lastIndex)
                                             }
                                         }
                                     }

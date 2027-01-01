@@ -151,7 +151,11 @@ fun ConversationScreen(
     }
 
     DisposableEffect(thread.normalizedAddress) {
-        onDispose { repository.saveDraft(thread.address, draft) }
+        onDispose {
+            val unsent = pendingSendText?.takeIf { it.isNotBlank() }
+            pendingSendJob?.cancel()
+            repository.saveDraft(thread.address, unsent ?: draft)
+        }
     }
 
     val isPhone = remember(thread.address) { Regex("""^\+?[\d\s\-()]{7,}$""").matches(thread.address) }
