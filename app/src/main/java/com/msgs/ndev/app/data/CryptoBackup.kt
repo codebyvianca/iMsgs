@@ -28,6 +28,8 @@ object CryptoBackup {
         return "IMSG1:${enc.encodeToString(salt)}:${enc.encodeToString(iv)}:${enc.encodeToString(cipherText)}"
     }
 
+    fun isEncrypted(envelope: String): Boolean = envelope.trim().startsWith("IMSG1:")
+
     fun decrypt(envelope: String, passphrase: String): String? = runCatching {
         val parts = envelope.split(":")
         if (parts.size != 4 || parts[0] != "IMSG1") return null

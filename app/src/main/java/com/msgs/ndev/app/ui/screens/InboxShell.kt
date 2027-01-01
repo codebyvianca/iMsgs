@@ -73,9 +73,13 @@ import androidx.compose.material.icons.rounded.SouthWest
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -89,8 +93,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import com.msgs.ndev.app.R
@@ -139,7 +145,7 @@ fun InboxShell(
     onPopSection: () -> Unit = {},
     isDefaultSms: Boolean = true,
     onRequestDefaultSms: () -> Unit = {},
-    onOpenThread: (ThreadItem) -> Unit,
+    onOpenThread: (ThreadItem, String?) -> Unit = { t, _ -> },
     onOpenCompose: () -> Unit,
     onOpenSettings: () -> Unit,
     onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit,
@@ -396,7 +402,7 @@ fun InboxShell(
                                         PinnedCardsShelf(
                                             pinned = pinnedThreads,
                                             repository = repository,
-                                            onOpen = onOpenThread,
+                                            onOpen = { t -> onOpenThread(t, null) },
                                             onLongPress = { actionThread = it },
                                         )
                                     }
@@ -461,13 +467,53 @@ fun InboxShell(
                                             }
                                         } else {
                                             itemsIndexed(nonPinnedThreads, key = { _, t -> t.normalizedAddress }) { idx, thread ->
-                                                ThreadListRow(
-                                                    thread = thread,
-                                                    repository = repository,
-                                                    showDivider = idx < nonPinnedThreads.lastIndex,
-                                                    onClick = { onOpenThread(thread) },
-                                                    onLongPress = { actionThread = thread },
-                                                )
+                                                val haptics = LocalHapticFeedback.current
+                                                val dismissState = rememberSwipeToDismissBoxState()
+                                                LaunchedEffect(dismissState.currentValue) {
+                                                    when (dismissState.currentValue) {
+                                                        SwipeToDismissBoxValue.StartToEnd -> {
+                                                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                            repository.setArchived(thread.address, true)
+                                                        }
+                                                        SwipeToDismissBoxValue.EndToStart -> {
+                                                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                            repository.deleteThread(thread.address, thread.nativeThreadId)
+                                                        }
+                                                        SwipeToDismissBoxValue.Settled -> Unit
+                                                    }
+                                                }
+                                                SwipeToDismissBox(
+                                                    state = dismissState,
+                                                    enableDismissFromStartToEnd = true,
+                                                    enableDismissFromEndToStart = true,
+                                                    backgroundContent = {
+                                                        val value = dismissState.dismissDirection
+                                                        val bg = when (value) {
+                                                            SwipeToDismissBoxValue.StartToEnd -> colors.accent.copy(alpha = 0.22f)
+                                                            SwipeToDismissBoxValue.EndToStart -> colors.destructive.copy(alpha = 0.22f)
+                                                            SwipeToDismissBoxValue.Settled -> colors.background
+                                                        }
+                                                        val icon = if (value == SwipeToDismissBoxValue.EndToStart) Icons.Rounded.DeleteOutline else Icons.Rounded.Archive
+                                                        val tint = if (value == SwipeToDismissBoxValue.EndToStart) colors.destructive else colors.accent
+                                                        Box(
+                                                            modifier = Modifier.fillMaxSize().background(bg).padding(horizontal = 20.dp),
+                                                            contentAlignment = if (value == SwipeToDismissBoxValue.EndToStart) Alignment.CenterEnd else Alignment.CenterStart,
+                                                        ) {
+                                                            Icon(icon, contentDescription = if (value == SwipeToDismissBoxValue.EndToStart) "Delete" else "Archive", tint = tint, modifier = Modifier.size(22.dp))
+                                                        }
+                                                    },
+                                                ) {
+                                                    ThreadListRow(
+                                                        thread = thread,
+                                                        repository = repository,
+                                                        showDivider = idx < nonPinnedThreads.lastIndex,
+                                                        onClick = {
+                                                            val matchId = if (searchQuery.isNotBlank()) BubbleUtils.findMatchId(snapshot.messagesByAddress[thread.normalizedAddress].orEmpty(), searchQuery) else null
+                                                            onOpenThread(thread, matchId)
+                                                        },
+                                                        onLongPress = { actionThread = thread },
+                                                    )
+                                                }
                                             }
                                         }
                                     }

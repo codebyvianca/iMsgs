@@ -33,6 +33,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -129,6 +130,7 @@ fun ConversationScreen(
     deliveryReports: Boolean,
     preferredSimId: Int? = null,
     onSelectSim: (Int) -> Unit = {},
+    highlightMessageId: String? = null,
     onBack: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -151,6 +153,17 @@ fun ConversationScreen(
         selectedSimId = SimManager.resolveSubscriptionId(preferredSimId, loadedSims)
         scheduledItems = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             ScheduledMessageStore(context).forAddress(thread.address)
+        }
+    }
+    val listState = rememberLazyListState()
+    var highlightedId by remember(thread.normalizedAddress, highlightMessageId) { mutableStateOf(highlightMessageId) }
+    LaunchedEffect(messages, highlightMessageId) {
+        val target = highlightMessageId ?: return@LaunchedEffect
+        val idx = BubbleUtils.indexOfMessageId(messages, target)
+        if (idx >= 0) {
+            runCatching { listState.animateScrollToItem(idx) }
+            kotlinx.coroutines.delay(2600L)
+            highlightedId = null
         }
     }
     var draft by remember(thread.normalizedAddress) { mutableStateOf(thread.prefs.draft) }
@@ -242,6 +255,7 @@ fun ConversationScreen(
                 .topBlur(88.dp, colors.barBackdrop, colors.separator, soft = true),
         ) {
             LazyColumn(
+                state = listState,
                 modifier = Modifier.fillMaxSize(),
                 reverseLayout = true,
                 contentPadding = PaddingValues(
@@ -263,6 +277,7 @@ fun ConversationScreen(
                         msg = msg,
                         isFirst = isFirstInGroup,
                         isLast = isLastInGroup,
+                        highlighted = msg.id == highlightedId,
                         showDelivered = msg.delivered && msg.id == lastSentId,
                         simLabel = if (isLastInGroup) SimManager.labelForSubscriptionId(msg.subscriptionId, activeSims.value) else null,
                         scamWarning = scam,
@@ -775,6 +790,7 @@ private fun MessageRow(
     isFirst: Boolean,
     isLast: Boolean,
     showDelivered: Boolean,
+    highlighted: Boolean = false,
     simLabel: String? = null,
     scamWarning: Boolean,
     onLongPress: () -> Unit,
@@ -810,7 +826,11 @@ private fun MessageRow(
                     .clip(shape)
                     .background(bubbleBg)
                     .then(
-                        if (!msg.isMe && !msg.failed) Modifier.border(0.5.dp, colors.separator, shape) else Modifier,
+                        when {
+                            highlighted -> Modifier.border(2.dp, colors.accent, shape)
+                            !msg.isMe && !msg.failed -> Modifier.border(0.5.dp, colors.separator, shape)
+                            else -> Modifier
+                        },
                     )
                     .combinedClickable(
                         onClick = { onRetry?.invoke() },

@@ -102,6 +102,7 @@ import com.msgs.ndev.app.BuildConfig
 import com.msgs.ndev.app.data.AppIconChoice
 import com.msgs.ndev.app.AppLock
 import com.msgs.ndev.app.R
+import com.msgs.ndev.app.data.CryptoBackup
 import com.msgs.ndev.app.ScheduledMessageReceiver
 import com.msgs.ndev.app.data.AppSettings
 import com.msgs.ndev.app.data.BarLayout
@@ -147,6 +148,11 @@ fun SettingsScreen(
     var showKeywords by remember { mutableStateOf(false) }
     var newKeywordInput by remember { mutableStateOf("") }
     var showScheduled by remember { mutableStateOf(false) }
+    var showExportPassphrase by remember { mutableStateOf(false) }
+    var exportPassphrase by remember { mutableStateOf("") }
+    var showImportPassphrase by remember { mutableStateOf(false) }
+    var importPassphrase by remember { mutableStateOf("") }
+    var pendingEncryptedRaw by remember { mutableStateOf<String?>(null) }
     var scheduledList by remember { mutableStateOf<List<com.msgs.ndev.app.data.ScheduledSms>>(emptyList()) }
     var blockedNumbers by remember { mutableStateOf<List<String>>(emptyList()) }
     LaunchedEffect(Unit) {
@@ -182,6 +188,24 @@ fun SettingsScreen(
         }
     }
 
+    val exportEncryptedLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/octet-stream"),
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val pass = exportPassphrase
+                val ok = withContext(Dispatchers.IO) {
+                    runCatching {
+                        val json = repository.exportAllMessagesJson()
+                        val enc = CryptoBackup.encrypt(json, pass)
+                        context.contentResolver.openOutputStream(uri)?.use { it.write(enc.toByteArray()) } != null
+                    }.getOrDefault(false)
+                }
+                Toast.makeText(context, if (ok) "Encrypted backup exported" else "Couldn't export encrypted backup", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
     val importBackupLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument(),
     ) { uri ->
@@ -194,6 +218,11 @@ fun SettingsScreen(
                 }
                 if (raw == null) {
                     Toast.makeText(context, "Couldn't read backup file", Toast.LENGTH_SHORT).show()
+                    return@launch
+                }
+                if (CryptoBackup.isEncrypted(raw)) {
+                    pendingEncryptedRaw = raw
+                    showImportPassphrase = true
                     return@launch
                 }
                 val result = repository.importBackupJson(raw)
@@ -252,8 +281,10 @@ fun SettingsScreen(
         }
     }
 
-    BackHandler(enabled = showBlocked || showEditName || showKeywords || showScheduled) {
+    BackHandler(enabled = showExportPassphrase || showImportPassphrase || showBlocked || showEditName || showKeywords || showScheduled) {
         when {
+            showExportPassphrase -> showExportPassphrase = false
+            showImportPassphrase -> showImportPassphrase = false
             showEditName -> showEditName = false
             showKeywords -> showKeywords = false
             showScheduled -> showScheduled = false
@@ -615,6 +646,13 @@ fun SettingsScreen(
                         )
                         HairlineDivider()
                         ActionRow(
+                            icon = Icons.Rounded.Lock,
+                            title = "Export encrypted backup",
+                            subtitle = "AES-256-GCM · passphrase protected (.imsgs)",
+                            onClick = { exportPassphrase = ""; showExportPassphrase = true },
+                        )
+                        HairlineDivider()
+                        ActionRow(
                             icon = Icons.Rounded.Download,
                             title = "Import backup (JSON)",
                             subtitle = "Restore missing SMS (skips duplicates)",
@@ -788,6 +826,78 @@ fun SettingsScreen(
                 confirmButton = {
                     TextButton(onClick = { showScheduled = false }) { Text("Done", color = colors.accent) }
                 },
+            )
+        }
+
+        if (showExportPassphrase) {
+            AlertDialog(
+                onDismissRequest = { showExportPassphrase = false },
+                containerColor = colors.cardBackground,
+                titleContentColor = colors.label,
+                textContentColor = colors.secondaryLabel,
+                title = { Text("Encrypted backup", style = MessagesType.headline) },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Enter a passphrase (8+ characters). You'll need it to restore this backup.", style = MessagesType.footnote, color = colors.secondaryLabel)
+                        Box(modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(colors.tertiaryBackground).padding(horizontal = 14.dp, vertical = 12.dp)) {
+                            if (exportPassphrase.isEmpty()) Text("Passphrase", color = colors.tertiaryLabel, style = MessagesType.body)
+                            BasicTextField(value = exportPassphrase, onValueChange = { exportPassphrase = it }, singleLine = true, visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(), textStyle = MessagesType.body.copy(color = colors.label), cursorBrush = SolidColor(colors.accent), modifier = Modifier.fillMaxWidth())
+                        }
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = {
+                        if (exportPassphrase.length < 8) {
+                            Toast.makeText(context, "Use at least 8 characters", Toast.LENGTH_SHORT).show()
+                        } else {
+                            showExportPassphrase = false
+                            exportEncryptedLauncher.launch("imsgs-backup.imsgs")
+                        }
+                    }) { Text("Export", color = colors.accent) }
+                },
+                dismissButton = { TextButton(onClick = { showExportPassphrase = false }) { Text("Cancel", color = colors.secondaryLabel) } },
+            )
+        }
+
+        if (showImportPassphrase) {
+            AlertDialog(
+                onDismissRequest = { showImportPassphrase = false; pendingEncryptedRaw = null },
+                containerColor = colors.cardBackground,
+                titleContentColor = colors.label,
+                textContentColor = colors.secondaryLabel,
+                title = { Text("Encrypted backup", style = MessagesType.headline) },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("This backup is encrypted. Enter its passphrase to restore.", style = MessagesType.footnote, color = colors.secondaryLabel)
+                        Box(modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(colors.tertiaryBackground).padding(horizontal = 14.dp, vertical = 12.dp)) {
+                            if (importPassphrase.isEmpty()) Text("Passphrase", color = colors.tertiaryLabel, style = MessagesType.body)
+                            BasicTextField(value = importPassphrase, onValueChange = { importPassphrase = it }, singleLine = true, visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(), textStyle = MessagesType.body.copy(color = colors.label), cursorBrush = SolidColor(colors.accent), modifier = Modifier.fillMaxWidth())
+                        }
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = {
+                        val raw = pendingEncryptedRaw
+                        if (raw == null) { showImportPassphrase = false; return@TextButton }
+                        scope.launch {
+                            val decrypted = withContext(Dispatchers.IO) { CryptoBackup.decrypt(raw, importPassphrase) }
+                            if (decrypted == null) {
+                                Toast.makeText(context, "Wrong passphrase", Toast.LENGTH_SHORT).show()
+                                return@launch
+                            }
+                            showImportPassphrase = false
+                            pendingEncryptedRaw = null
+                            importPassphrase = ""
+                            val result = repository.importBackupJson(decrypted)
+                            when {
+                                result == null -> Toast.makeText(context, "Invalid backup file", Toast.LENGTH_SHORT).show()
+                                !repository.isDefaultSmsApp() -> Toast.makeText(context, "Set iMsgs as default SMS app to restore (${result.second} found)", Toast.LENGTH_LONG).show()
+                                else -> Toast.makeText(context, "Imported ${result.first}, skipped ${result.second}", Toast.LENGTH_LONG).show()
+                            }
+                        }
+                    }) { Text("Restore", color = colors.accent) }
+                },
+                dismissButton = { TextButton(onClick = { showImportPassphrase = false; pendingEncryptedRaw = null }) { Text("Cancel", color = colors.secondaryLabel) } },
             )
         }
 

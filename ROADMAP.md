@@ -13,9 +13,11 @@ Lean, solo-developer roadmap structured around Apple's product quality bars.
 ## Planned
 
 ### v3.3.0 — Everyday iMessage Feel
-- Swipe-right to reply (with haptic tick) and swipe-left to archive/delete in Inbox.
-- Jump-to-message from search results.
-- Wire passphrase prompt UI directly to `CryptoBackup` inside Settings.
+- Swipe-right to archive and swipe-left to delete in Inbox (with haptic ticks).
+- Jump-to-message from search results (scroll + highlight).
+- Passphrase UI wired to `CryptoBackup` (AES-256-GCM) — encrypted export, auto-detect on import.
+
+### v3.4.0 — Quality
 - Maestro E2E UI flows + unlocked dual-SIM/reboot test matrix.
 
 ### v4.0.0 — Smart On-Device Intelligence & Reach

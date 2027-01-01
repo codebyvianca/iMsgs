@@ -108,6 +108,7 @@ class MainActivity : ComponentActivity() {
             val updateState by updateController.state.collectAsState()
 
             var activeThreadAddress by remember { mutableStateOf<String?>(null) }
+            var highlightMessageId by remember { mutableStateOf<String?>(null) }
             var sectionStack by remember { mutableStateOf(listOf(InboxSection.CHATS)) }
             var showSettings by remember { mutableStateOf(false) }
             var showCompose by remember { mutableStateOf(false) }
@@ -347,7 +348,8 @@ class MainActivity : ComponentActivity() {
                         deliveryReports = settings.deliveryReports,
                         preferredSimId = settings.preferredSimId,
                         onSelectSim = { subId -> settingsStore.update { it.copy(preferredSimId = subId) } },
-                        onBack = { activeThreadAddress = null },
+                        highlightMessageId = highlightMessageId,
+                        onBack = { activeThreadAddress = null; highlightMessageId = null },
                     )
 
                     else -> InboxShell(
@@ -360,7 +362,7 @@ class MainActivity : ComponentActivity() {
                         onPopSection = { sectionStack = SectionBackStack.pop(sectionStack) },
                         isDefaultSms = isDefaultSms,
                         onRequestDefaultSms = { promptDefaultSms() },
-                        onOpenThread = { activeThreadAddress = it.address },
+                        onOpenThread = { thread, msgId -> activeThreadAddress = thread.address; highlightMessageId = msgId },
                         onOpenCompose = { showCompose = true },
                         onOpenSettings = { showSettings = true },
                         onUpdateSettings = settingsStore::update,
