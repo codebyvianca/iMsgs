@@ -102,6 +102,7 @@ import com.msgs.ndev.app.data.InboxSnapshot
 import com.msgs.ndev.app.data.LandscapeLayout
 import com.msgs.ndev.app.data.MessagesRepository
 import com.msgs.ndev.app.data.OtpItem
+import com.msgs.ndev.app.data.Parsers
 import com.msgs.ndev.app.data.ThreadItem
 import com.msgs.ndev.app.data.TransactionItem
 import com.msgs.ndev.app.ui.glass.AvatarView
@@ -152,6 +153,7 @@ fun InboxShell(
         mutableStateOf(isLandscape && settings.showSidebarInLandscape)
     }
     var actionThread by remember { mutableStateOf<ThreadItem?>(null) }
+    var moneyPeriodDays by remember { mutableStateOf(30) }
     val listState = rememberLazyListState()
 
     BackHandler(enabled = actionThread != null || menuExpanded || searchMode || section != InboxSection.CHATS) {
@@ -383,11 +385,32 @@ fun InboxShell(
 
                                 when (section) {
                                     InboxSection.MONEY -> {
-                                        if (snapshot.transactions.isEmpty()) {
-                                            item { EmptyHint("No bank transactions detected yet.") }
+                                        val cutoffMs = System.currentTimeMillis() - moneyPeriodDays * 86_400_000L
+                                        val periodTxns = snapshot.transactions.filter { it.timestampMs >= cutoffMs }
+                                        val totalReceived = periodTxns.filter { it.isCredit }.sumOf { Parsers.parseAmountValue(it.amount) }
+                                        val totalSpent = periodTxns.filterNot { it.isCredit }.sumOf { Parsers.parseAmountValue(it.amount) }
+                                        item(key = "money_summary") {
+                                            MoneySummaryCard(
+                                                selectedDays = moneyPeriodDays,
+                                                received = totalReceived,
+                                                spent = totalSpent,
+                                                count = periodTxns.size,
+                                                onSelectDays = { moneyPeriodDays = it },
+                                            )
+                                        }
+                                        if (periodTxns.isEmpty()) {
+                                            item {
+                                                EmptyHint(
+                                                    if (snapshot.transactions.isEmpty()) {
+                                                        "No bank transactions detected yet."
+                                                    } else {
+                                                        "No transactions in the selected period."
+                                                    },
+                                                )
+                                            }
                                         } else {
-                                            itemsIndexed(snapshot.transactions, key = { _, t -> t.id }) { idx, txn ->
-                                                TransactionRow(txn, showDivider = idx < snapshot.transactions.lastIndex)
+                                            itemsIndexed(periodTxns, key = { _, t -> t.id }) { idx, txn ->
+                                                TransactionRow(txn, showDivider = idx < periodTxns.lastIndex)
                                             }
                                         }
                                     }
@@ -1088,6 +1111,101 @@ private fun InlineSearchRow(query: String, onQueryChange: (String) -> Unit, onCl
             contentDescription = "Close search",
             tint = colors.secondaryLabel,
             modifier = Modifier.size(19.dp).clickable { onClose() },
+        )
+    }
+}
+
+@Composable
+private fun MoneySummaryCard(
+    selectedDays: Int,
+    received: Double,
+    spent: Double,
+    count: Int,
+    onSelectDays: (Int) -> Unit,
+) {
+    val colors = MessagesTheme.colors
+    val net = received - spent
+    val periods = listOf(1 to "Day", 7 to "Week", 30 to "Month")
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp)
+            .padding(bottom = 12.dp)
+            .clip(RoundedCornerShape(20.dp))
+            .background(colors.cardBackground)
+            .border(0.75.dp, colors.separator, RoundedCornerShape(20.dp))
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(12.dp))
+                .background(colors.tertiaryBackground)
+                .padding(3.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            periods.forEach { (days, label) ->
+                val selected = selectedDays == days
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(9.dp))
+                        .background(if (selected) colors.cardBackground else Color.Transparent)
+                        .clickable { onSelectDays(days) }
+                        .padding(vertical = 7.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = label,
+                        color = if (selected) colors.label else colors.secondaryLabel,
+                        style = MessagesType.footnote.copy(
+                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                        ),
+                    )
+                }
+            }
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text("Received", color = colors.secondaryLabel, style = MessagesType.caption)
+                Text(
+                    text = "+${Parsers.formatInr(received)}",
+                    color = colors.green,
+                    style = MessagesType.tabularAmount,
+                    maxLines = 1,
+                )
+            }
+            Column(modifier = Modifier.weight(1f)) {
+                Text("Spent", color = colors.secondaryLabel, style = MessagesType.caption)
+                Text(
+                    text = "-${Parsers.formatInr(spent)}",
+                    color = colors.destructive,
+                    style = MessagesType.tabularAmount,
+                    maxLines = 1,
+                )
+            }
+            Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.End) {
+                Text("Net", color = colors.secondaryLabel, style = MessagesType.caption)
+                val prefix = if (net >= 0) "+" else "-"
+                Text(
+                    text = "$prefix${Parsers.formatInr(kotlin.math.abs(net))}",
+                    color = colors.label,
+                    style = MessagesType.tabularAmount,
+                    maxLines = 1,
+                )
+            }
+        }
+
+        Text(
+            text = if (count == 1) "1 transaction" else "$count transactions",
+            color = colors.tertiaryLabel,
+            style = MessagesType.caption,
         )
     }
 }

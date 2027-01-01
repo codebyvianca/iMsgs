@@ -11,7 +11,9 @@ object Parsers {
         RegexOption.IGNORE_CASE,
     )
     private val creditWord = Regex("""\b(credited|received|deposited|refund(?:ed)?)\b""", RegexOption.IGNORE_CASE)
-    private val debitWord = Regex("""\b(debited|spent|paid|withdrawn|sent|purchase)\b""", RegexOption.IGNORE_CASE)
+    private val debitWord = Regex("""\b(debited|spent|paid|withdrawn|purchase(?:d)?)\b""", RegexOption.IGNORE_CASE)
+    private val balancePrefix = Regex("""(?:avl\.?|available|clear|closing|current)\s*bal(?:ance)?\s*[:\-]?\s*$""", RegexOption.IGNORE_CASE)
+    private val promoAmountPrefix = Regex("""\b(?:flat|upto|up\s+to|save|get|win|earn)\s+$""", RegexOption.IGNORE_CASE)
     private val validityMinutes = Regex("""valid\s+(?:for\s+)?(\d{1,3})\s*(?:min|mins|minute|minutes)\b""", RegexOption.IGNORE_CASE)
 
     private val otpCodePatterns = listOf(
@@ -62,12 +64,37 @@ object Parsers {
         )
     }
 
+    fun parseAmountValue(amount: String): Double =
+        amount.replace(",", "").toDoubleOrNull()?.takeIf { it.isFinite() && it >= 0.0 } ?: 0.0
+
+    fun formatInr(amount: Double): String {
+        val rounded = kotlin.math.round(amount * 100.0) / 100.0
+        val whole = rounded.toLong()
+        val frac = kotlin.math.round((rounded - whole) * 100.0).toInt()
+        val formattedWhole = String.format(java.util.Locale("en", "IN"), "%,d", whole)
+        return if (frac == 0) "₹$formattedWhole" else "₹$formattedWhole.${frac.toString().padStart(2, '0')}"
+    }
+
     fun extractTransaction(id: String, body: String, senderName: String, address: String, timestampMs: Long): TransactionItem? {
-        val amount = amountPattern.find(body)?.groupValues?.getOrNull(1) ?: return null
-        val creditStart = creditWord.find(body)?.range?.first
-        val debitStart = debitWord.find(body)?.range?.first
-        if (creditStart == null && debitStart == null) return null
+        if (isPromotionalSender(address)) return null
+        val creditMatch = creditWord.find(body)
+        val debitMatch = debitWord.find(body)
+        if (creditMatch == null && debitMatch == null) return null
+
+        val creditStart = creditMatch?.range?.first
+        val debitStart = debitMatch?.range?.first
         val isCredit = creditStart != null && (debitStart == null || creditStart < debitStart)
+        val anchorPos = if (isCredit) creditStart!! else debitStart!!
+
+        val candidates = amountPattern.findAll(body).filter { match ->
+            val before = body.substring((match.range.first - 28).coerceAtLeast(0), match.range.first)
+            !balancePrefix.containsMatchIn(before) && !promoAmountPrefix.containsMatchIn(before)
+        }.toList()
+
+        val chosen = candidates.minByOrNull { kotlin.math.abs(it.range.first - anchorPos) } ?: return null
+        val amount = chosen.groupValues.getOrNull(1) ?: return null
+        if (parseAmountValue(amount) <= 0.0) return null
+
         val acct = accountPattern.find(body)?.groupValues?.getOrNull(1)
         return TransactionItem(
             id = id,
