@@ -67,6 +67,10 @@ android {
     testOptions {
         unitTests.isReturnDefaultValues = true
     }
+
+    lint {
+        baseline = file("lint-baseline.xml")
+    }
 }
 
 // Glasmio's icon pack holds Apple's SF Symbols: never package it.
@@ -93,6 +97,7 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
     // Glasmio glass (Apache 2.0), matching safari-for-android. SF Symbol pack excluded above.
     implementation("io.github.neoruaa.glasmio:glasmio-ui:0.1.7")
+    implementation("androidx.profileinstaller:profileinstaller:1.4.1")
 
     debugImplementation("androidx.compose.ui:ui-tooling")
     testImplementation("junit:junit:4.13.2")

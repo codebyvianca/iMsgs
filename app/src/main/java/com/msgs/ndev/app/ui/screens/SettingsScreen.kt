@@ -137,6 +137,7 @@ fun SettingsScreen(
     onBack: () -> Unit,
 ) {
     val context = LocalContext.current
+    val appLockUnavailableMsg = stringResource(R.string.settings_app_lock_unavailable)
     val lifecycleOwner = LocalLifecycleOwner.current
     val colors = MessagesTheme.colors
     val scope = rememberCoroutineScope()
@@ -552,7 +553,7 @@ fun SettingsScreen(
                             settings.biometricLockEnabled,
                         ) { enable ->
                             if (enable && !AppLock.canAuthenticate(context)) {
-                                Toast.makeText(context, context.getString(R.string.settings_app_lock_unavailable), Toast.LENGTH_LONG).show()
+                                Toast.makeText(context, appLockUnavailableMsg, Toast.LENGTH_LONG).show()
                             } else {
                                 onUpdate { s -> s.copy(biometricLockEnabled = enable) }
                             }
