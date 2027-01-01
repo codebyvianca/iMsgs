@@ -65,6 +65,7 @@ data class MessageItem(
     val threadId: String,
     val status: Int, // -1 none, 0 delivered, 32 pending, 64 failed
     val media: List<String> = emptyList(), // "<uri>|<mime>"
+    val subscriptionId: Int? = null,
 ) {
     val delivered: Boolean get() = isMe && status == 0
     val pending: Boolean get() = isMe && status == 32

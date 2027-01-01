@@ -46,6 +46,11 @@ object SimManager {
             ?: available.first().subscriptionId
     }
 
+    fun labelForSubscriptionId(subId: Int?, available: List<SimInfo>): String? {
+        if (subId == null || subId < 0 || available.size < 2) return null
+        return available.firstOrNull { it.subscriptionId == subId }?.label
+    }
+
     fun smsManagerFor(context: Context, subscriptionId: Int?): SmsManager? {
         val base = context.getSystemService(SmsManager::class.java) ?: return null
         return if (subscriptionId != null && subscriptionId != SubscriptionManager.INVALID_SUBSCRIPTION_ID) {

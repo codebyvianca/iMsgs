@@ -46,27 +46,24 @@ class SmsReceiver : BroadcastReceiver() {
                 val sender = messages[0].displayOriginatingAddress ?: "Unknown"
                 val body = messages.joinToString(separator = "") { it.displayMessageBody }
                 val timestamp = messages[0].timestampMillis
+                val subId = intent.getIntExtra("subscription", -1)
+                    .takeIf { it >= 0 }
+                    ?: intent.getIntExtra("android.telephony.extra.SUBSCRIPTION_INDEX", -1).takeIf { it >= 0 }
 
-                // Blocked sender: the telephony stack normally drops these already; if one slips
-                // through, neither store nor notify.
                 if (BlockedNumbers.isBlocked(context, sender)) return
 
-                // Skip promotional messages — just don't notify, don't delete. DLT sender IDs end
-                // in a category suffix: -P promotional, -S service, -T transactional, -G government.
-                // Only -P is promotional; OTPs and bank alerts (-S / -T) must still notify.
                 if (isPromotionalSender(sender)) {
-                    // For SMS_DELIVER we still save so the sync picks it up normally
                     if (action == Telephony.Sms.Intents.SMS_DELIVER_ACTION) {
-                        saveSmsToProvider(context, sender, body, timestamp)
+                        saveSmsToProvider(context, sender, body, timestamp, subId)
                     }
                     return
                 }
 
                 if (action == Telephony.Sms.Intents.SMS_DELIVER_ACTION) {
-                    saveSmsToProvider(context, sender, body, timestamp)
+                    saveSmsToProvider(context, sender, body, timestamp, subId)
                 }
 
-                showNotification(context, sender, body)
+                showNotification(context, sender, body, subId)
             }
         }
     }
@@ -74,7 +71,7 @@ class SmsReceiver : BroadcastReceiver() {
     private fun isPromotionalSender(sender: String): Boolean =
         sender.trim().uppercase().endsWith("-P")
 
-    private fun saveSmsToProvider(context: Context, sender: String, body: String, timestamp: Long) {
+    private fun saveSmsToProvider(context: Context, sender: String, body: String, timestamp: Long, subId: Int?) {
         try {
             val values = ContentValues().apply {
                 put(Telephony.Sms.ADDRESS, sender)
@@ -82,6 +79,9 @@ class SmsReceiver : BroadcastReceiver() {
                 put(Telephony.Sms.DATE, timestamp)
                 put(Telephony.Sms.READ, 0)
                 put(Telephony.Sms.TYPE, Telephony.Sms.MESSAGE_TYPE_INBOX)
+                if (subId != null && subId >= 0) {
+                    put(Telephony.Sms.SUBSCRIPTION_ID, subId)
+                }
             }
             context.contentResolver.insert(Telephony.Sms.Inbox.CONTENT_URI, values)
         } catch (_: Exception) {}
@@ -125,7 +125,7 @@ class SmsReceiver : BroadcastReceiver() {
     }
 
     /** Also used by [MmsStatusReceiver] for incoming MMS. */
-    fun showNotification(context: Context, sender: String, body: String) {
+    fun showNotification(context: Context, sender: String, body: String, subId: Int? = null) {
         // Muted or reported as spam: the message is stored, but stays quiet.
         if (SilencedThreads.isSilenced(context, sender) || ActiveConversationManager.isActive(sender)) return
         val blockedKeywords = com.msgs.ndev.app.data.SettingsStore(context).getBlockedKeywords()
@@ -146,7 +146,9 @@ class SmsReceiver : BroadcastReceiver() {
         }
 
         val contactName = getContactName(context, sender)
-        val title = contactName ?: sender
+        val simLabel = SimManager.labelForSubscriptionId(subId, SimManager.activeSims(context))
+        val baseTitle = contactName ?: sender
+        val title = if (simLabel != null) "$baseTitle · $simLabel" else baseTitle
         val notificationId = sender.hashCode() // Group by sender for conversation-style notifs
 
         // ── Deep-link tap intent: open MainActivity with sender address ──────

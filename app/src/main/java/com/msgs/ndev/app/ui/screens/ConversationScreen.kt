@@ -247,6 +247,7 @@ fun ConversationScreen(
                         isFirst = isFirstInGroup,
                         isLast = isLastInGroup,
                         showDelivered = msg.delivered && msg.id == lastSentId,
+                        simLabel = if (isLastInGroup) SimManager.labelForSubscriptionId(msg.subscriptionId, activeSims) else null,
                         scamWarning = scam,
                         onLongPress = { selectedMessage = msg },
                         onRetry = if (msg.failed) {
@@ -689,6 +690,7 @@ private fun MessageRow(
     isFirst: Boolean,
     isLast: Boolean,
     showDelivered: Boolean,
+    simLabel: String? = null,
     scamWarning: Boolean,
     onLongPress: () -> Unit,
     onRetry: (() -> Unit)? = null,
@@ -748,23 +750,32 @@ private fun MessageRow(
                 Text("Possible scam link — be careful", color = colors.destructive, style = MessagesType.caption)
             }
         }
-        if (showDelivered || msg.failed) {
+        if (showDelivered || msg.failed || simLabel != null) {
             Row(
-                modifier = Modifier.padding(top = 3.dp, end = 6.dp),
+                modifier = Modifier.padding(top = 3.dp, start = if (msg.isMe) 0.dp else 6.dp, end = if (msg.isMe) 6.dp else 0.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
             ) {
-                Icon(
-                    if (msg.failed) Icons.Rounded.ErrorOutline else Icons.Rounded.DoneAll,
-                    contentDescription = null,
-                    tint = if (msg.failed) colors.destructive else colors.secondaryLabel,
-                    modifier = Modifier.size(13.dp),
-                )
-                Text(
-                    stringResource(if (msg.failed) R.string.not_sent_retry else R.string.delivered),
-                    color = if (msg.failed) colors.destructive else colors.secondaryLabel,
-                    style = MessagesType.caption,
-                )
+                if (simLabel != null) {
+                    Text(
+                        simLabel,
+                        color = colors.tertiaryLabel,
+                        style = MessagesType.caption,
+                    )
+                }
+                if (showDelivered || msg.failed) {
+                    Icon(
+                        if (msg.failed) Icons.Rounded.ErrorOutline else Icons.Rounded.DoneAll,
+                        contentDescription = null,
+                        tint = if (msg.failed) colors.destructive else colors.secondaryLabel,
+                        modifier = Modifier.size(13.dp),
+                    )
+                    Text(
+                        stringResource(if (msg.failed) R.string.not_sent_retry else R.string.delivered),
+                        color = if (msg.failed) colors.destructive else colors.secondaryLabel,
+                        style = MessagesType.caption,
+                    )
+                }
             }
         }
     }

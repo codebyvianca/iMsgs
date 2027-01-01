@@ -235,10 +235,12 @@ class MessagesRepository(
                 Telephony.Sms.READ,
                 Telephony.Sms.THREAD_ID,
                 Telephony.Sms.STATUS,
+                Telephony.Sms.SUBSCRIPTION_ID,
             )
             cr.query(Telephony.Sms.CONTENT_URI, cols, null, null, "${Telephony.Sms.DATE} DESC LIMIT 1200")?.use { c ->
                 while (c.moveToNext()) {
                     val address = c.getString(1) ?: "Unknown"
+                    val subId = if (c.isNull(8)) null else c.getInt(8).takeIf { it >= 0 }
                     out += MessageItem(
                         id = "sms_${c.getString(0)}",
                         address = address,
@@ -248,6 +250,7 @@ class MessagesRepository(
                         isRead = c.getInt(5) == 1,
                         threadId = c.getString(6) ?: "",
                         status = c.getInt(7),
+                        subscriptionId = subId,
                     )
                 }
             }
@@ -354,6 +357,9 @@ class MessagesRepository(
                     put(Telephony.Sms.DATE, System.currentTimeMillis())
                     put(Telephony.Sms.READ, 1)
                     put(Telephony.Sms.TYPE, Telephony.Sms.MESSAGE_TYPE_SENT)
+                    if (subscriptionId != null && subscriptionId >= 0) {
+                        put(Telephony.Sms.SUBSCRIPTION_ID, subscriptionId)
+                    }
                 }
                 context.contentResolver.insert(Telephony.Sms.Sent.CONTENT_URI, values)
             }

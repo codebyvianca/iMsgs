@@ -18,7 +18,8 @@ class LocalCacheDb(context: Context) : SQLiteOpenHelper(context, DB_NAME, null, 
                 is_me INTEGER NOT NULL,
                 is_read INTEGER NOT NULL,
                 thread_id TEXT NOT NULL,
-                status INTEGER NOT NULL
+                status INTEGER NOT NULL,
+                subscription_id INTEGER
             )
             """.trimIndent(),
         )
@@ -45,7 +46,7 @@ class LocalCacheDb(context: Context) : SQLiteOpenHelper(context, DB_NAME, null, 
         val out = mutableListOf<MessageItem>()
         runCatching {
             readableDatabase.rawQuery(
-                "SELECT id, address, body, timestamp_ms, is_me, is_read, thread_id, status FROM messages ORDER BY timestamp_ms DESC",
+                "SELECT id, address, body, timestamp_ms, is_me, is_read, thread_id, status, subscription_id FROM messages ORDER BY timestamp_ms DESC",
                 null,
             ).use { c ->
                 while (c.moveToNext()) {
@@ -58,6 +59,7 @@ class LocalCacheDb(context: Context) : SQLiteOpenHelper(context, DB_NAME, null, 
                         isRead = c.getInt(5) == 1,
                         threadId = c.getString(6),
                         status = c.getInt(7),
+                        subscriptionId = if (c.isNull(8)) null else c.getInt(8),
                     )
                 }
             }
@@ -83,6 +85,7 @@ class LocalCacheDb(context: Context) : SQLiteOpenHelper(context, DB_NAME, null, 
                     cv.put("is_read", if (m.isRead) 1 else 0)
                     cv.put("thread_id", m.threadId)
                     cv.put("status", m.status)
+                    if (m.subscriptionId != null) cv.put("subscription_id", m.subscriptionId) else cv.putNull("subscription_id")
                     db.insertWithOnConflict("messages", null, cv, SQLiteDatabase.CONFLICT_REPLACE)
                 }
                 db.setTransactionSuccessful()
@@ -133,7 +136,7 @@ class LocalCacheDb(context: Context) : SQLiteOpenHelper(context, DB_NAME, null, 
 
     companion object {
         private const val DB_NAME = "imsgs_cache.db"
-        private const val DB_VERSION = 1
+        private const val DB_VERSION = 2
         private const val CONTACT_TTL_MS = 24 * 60 * 60 * 1000L
     }
 }
