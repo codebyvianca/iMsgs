@@ -210,8 +210,12 @@ fun ConversationScreen(
         isBlocked = repository.isBlocked(thread.address)
     }
 
-    BackHandler(enabled = selectedMessage != null || showMenu) {
-        if (selectedMessage != null) selectedMessage = null else showMenu = false
+    BackHandler(enabled = showScheduleDialog || selectedMessage != null || showMenu) {
+        when {
+            showScheduleDialog -> showScheduleDialog = false
+            selectedMessage != null -> selectedMessage = null
+            else -> showMenu = false
+        }
     }
 
     DisposableEffect(thread.normalizedAddress) {

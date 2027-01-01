@@ -250,9 +250,11 @@ fun SettingsScreen(
         }
     }
 
-    BackHandler(enabled = showBlocked || showEditName) {
+    BackHandler(enabled = showBlocked || showEditName || showKeywords || showScheduled) {
         when {
             showEditName -> showEditName = false
+            showKeywords -> showKeywords = false
+            showScheduled -> showScheduled = false
             showBlocked -> showBlocked = false
         }
     }

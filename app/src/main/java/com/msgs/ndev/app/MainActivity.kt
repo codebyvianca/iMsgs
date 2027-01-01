@@ -194,8 +194,10 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
-            BackHandler(enabled = showCompose || showSettings || activeThread != null) {
+            val showDefaultPrompt = settings.onboardingDone && !isDefaultSms && !dismissedDefaultSmsPrompt
+            BackHandler(enabled = showDefaultPrompt || showCompose || showSettings || activeThread != null) {
                 when {
+                    showDefaultPrompt -> dismissedDefaultSmsPrompt = true
                     showCompose -> showCompose = false
                     showSettings -> showSettings = false
                     activeThread != null -> activeThreadAddress = null
