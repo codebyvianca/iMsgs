@@ -37,9 +37,19 @@ class LocalCacheDb(context: Context) : SQLiteOpenHelper(context, DB_NAME, null, 
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        db.execSQL("DROP TABLE IF EXISTS messages")
-        db.execSQL("DROP TABLE IF EXISTS contacts_cache")
-        onCreate(db)
+        if (oldVersion < 2) {
+            // v1 -> v2: preserve cached messages/contacts; provider is source of truth but cache keeps cold start fast.
+            runCatching { db.execSQL("ALTER TABLE messages ADD COLUMN subscription_id INTEGER") }
+            if (newVersion > 2) {
+                db.execSQL("DROP TABLE IF EXISTS messages")
+                db.execSQL("DROP TABLE IF EXISTS contacts_cache")
+                onCreate(db)
+            }
+        } else {
+            db.execSQL("DROP TABLE IF EXISTS messages")
+            db.execSQL("DROP TABLE IF EXISTS contacts_cache")
+            onCreate(db)
+        }
     }
 
     fun loadMessages(): List<MessageItem> {

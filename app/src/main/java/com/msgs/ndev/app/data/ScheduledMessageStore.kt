@@ -57,6 +57,15 @@ class ScheduledMessageStore(context: Context) {
         fun partitionDue(items: List<ScheduledSms>, nowMs: Long): Pair<List<ScheduledSms>, List<ScheduledSms>> =
             items.partition { it.triggerAtMs <= nowMs }
 
+        /** Pure reboot re-arm plan: future items unchanged; due items rescheduled starting now+5s, staggered 1.5s. */
+        fun planRearm(items: List<ScheduledSms>, nowMs: Long): List<ScheduledSms> {
+            val (due, future) = partitionDue(items, nowMs)
+            val rearmedDue = due.mapIndexed { idx, item ->
+                item.copy(triggerAtMs = nowMs + 5_000L + idx * 1_500L)
+            }
+            return (future + rearmedDue).sortedBy { it.triggerAtMs }
+        }
+
         fun formatScheduledTime(triggerAtMs: Long, nowMs: Long = System.currentTimeMillis()): String {
             val target = java.util.Calendar.getInstance().apply { timeInMillis = triggerAtMs }
             val now = java.util.Calendar.getInstance().apply { timeInMillis = nowMs }
