@@ -108,128 +108,91 @@ layer for everything the SMS and MMS providers require.
 
 ```mermaid
 graph TD
-    App([Messages]) --> Features
-    App --> UI
-    Features --> Services
+    App([iMsgs]) --> Screens
+    App --> Glass
+    App --> Data
 
-    subgraph UI [lib/ui: design system]
-        Theme[Theme, typography, palettes]
-        Components[Components, dock, shapes, motion]
+    subgraph Glass [ui/glass + ui/theme]
+        Glasmio[Glasmio LayerBackdrop + Theme]
+        Controls[In-window menus, dock, pills]
     end
 
-    subgraph Features [lib/features]
-        Inbox[Inbox: shell, tabs, BLoC]
-        Conversation[Conversation and composer]
-        Compose[New message]
-        Search[Search]
-        Settings[Settings]
+    subgraph Screens [ui/screens]
+        Inbox[InboxShell + Money tab]
+        Conversation[Conversation + Undo Send]
+        Onboarding[Onboarding + Default SMS Prompt]
+        Settings[Settings + Clear ↔ Tinted]
     end
 
-    subgraph Services [lib/services]
-        SmsRepo[SmsRepository]
-        Classifier[MessageClassifier / OtpParser / ScamDetector]
-        Wallpaper[Wallpaper colours]
-        Isar[(Isar local DB)]
-    end
-
-    SmsRepo --> Isar
-    SmsRepo -- method channel --> Native
-    Wallpaper -- method channel --> Native
-
-    subgraph Native [android: Kotlin]
-        Provider[SMS/MMS provider sync]
-        Mms[MMS PDU encode/decode, send, download]
-        Receivers[SMS/MMS receivers, notifications]
-        Block[Block list, muted conversations]
-        Colors[Material You colours]
+    subgraph Data [data + receivers]
+        Repo[MessagesRepository + Mutex + debounce]
+        Parsers[Parsers: OTP, INR Money, Scam]
+        Backup[BackupHelper JSON export/import]
+        Receivers[SMS/MMS, QuickReply, MarkRead, ActiveConvo]
     end
 ```
 
 ### Folder structure
-- `lib/ui/`: the Material 3 Expressive design system (theme, typography, palettes, shapes,
-  motion, glass, dock and shared components).
-- `lib/features/`: screens and widgets, one folder per feature.
-- `lib/services/`: the SMS repository, Isar models, message classification and wallpaper colours.
-- `android/app/src/main/kotlin/`: SMS/MMS provider access, the MMS encoder and decoder,
-  broadcast receivers and the Material You colour reader.
-- `test/`: unit tests for the parsers, scam detection and colour-scheme building.
+- `native/app/src/main/java/com/msgs/ndev/app/ui/glass/`: Glasmio `LayerBackdrop` pipeline, `GlassChrome`, and in-window `LiquidControls`.
+- `native/app/src/main/java/com/msgs/ndev/app/ui/theme/`: Sage + Cream light/dark tokens inside `GlasmioTheme`.
+- `native/app/src/main/java/com/msgs/ndev/app/ui/screens/`: `InboxShell`, `ConversationScreen`, `OnboardingScreens`, `SettingsScreen`, `BubbleUtils`.
+- `native/app/src/main/java/com/msgs/ndev/app/data/`: `MessagesRepository`, `Parsers`, `SettingsStore`, `BackupHelper`, `Models`.
+- `native/app/src/test/java/com/msgs/ndev/app/`: JUnit tests for `Parsers`, `ActiveConversationManager`, WCAG contrast, and icon alias logic.
 
 ---
 
 ## Tech stack
 
-- **UI:** [Flutter](https://flutter.dev) 3.50 with [`material_ui`](https://pub.dev/packages/material_ui)
-- **State management:** [flutter_bloc](https://pub.dev/packages/flutter_bloc) and [provider](https://pub.dev/packages/provider)
-- **Local database:** [Isar Community](https://pub.dev/packages/isar_community)
-- **Colour:** [material_color_utilities](https://pub.dev/packages/material_color_utilities) with a native Material You bridge
-- **Android build:** Gradle 9.5, Android Gradle Plugin 9.3, Kotlin 2.4, JDK 21 (targets Java 17)
+- **UI:** Native **Kotlin 2.4** + **Jetpack Compose** (Compose BOM `2026.09.00`)
+- **Glass engine:** [Glasmio](https://github.com/NEORUAA/Glasmio) (`glasmio-ui:0.1.7`, SF Symbols icon pack excluded)
+- **Serialization:** `kotlinx.serialization` JSON (local backup & thread prefs)
+- **Android build:** Gradle 9.8.2, AGP 9.4.1, JDK 21, `compileSdk 37.1`, `minSdk 26`, `targetSdk 36`
 
 ---
 
 ## Getting started
 
 ### Prerequisites
-- Flutter SDK 3.50 or newer
-- JDK 21 or newer (Android lint fails on JDK 17)
-- Android SDK, and an Android device or emulator
+- JDK 21
+- Android SDK (API 37.1) and an Android device or emulator
 
-### Install and run
+### Build, test, and run
 
 1. Clone the repository:
    ```bash
-   git clone https://github.com/Najeer-k11/Messages-FlutterApp.git
-   cd Messages-FlutterApp
+   git clone https://github.com/workbydivyanshu/Messages-FlutterApp.git
+   cd Messages-FlutterApp/native
    ```
 
-2. Install dependencies:
+2. Run unit tests and assemble the debug APK:
    ```bash
-   flutter pub get
+   ./gradlew :app:testDebugUnitTest :app:assembleDebug
    ```
 
-3. Generate the Isar database code:
+3. Install on a connected device:
    ```bash
-   dart run build_runner build --delete-conflicting-outputs
+   adb install -r app/build/outputs/apk/debug/app-debug.apk
    ```
-
-4. Run the app:
-   ```bash
-   flutter run
-   ```
-
-5. Run the tests:
-   ```bash
-   flutter test
-   ```
-
-> MMS needs a SIM with mobile data and MMS enabled by the carrier. Emulators can send and
-> receive SMS but not MMS.
 
 ---
 
 ## Permissions and privacy
 
-All message processing, classification and parsing happens on the device. No message content
-or financial detail leaves it.
+All message processing, OTP extraction, INR transaction parsing, and scam warnings run strictly on-device with `android:allowBackup="false"`.
 
-- **SMS:** read your messages, receive new ones and send replies.
-- **Contacts:** show contact names instead of numbers, and pick recipients.
-- **Notifications:** alert you to new messages, with quick reply and code copying.
-- **Default SMS app (optional):** needed to receive messages in the background, store sent and
-  received MMS, delete messages, block numbers and keep read state in sync with the system.
-
-Scam detection, spam reports, mutes, pins and drafts are all stored on the device.
-
-Photos are chosen through the system photo picker, so the app never needs storage access.
+- **SMS / MMS:** read, receive, and send messages.
+- **Contacts:** show contact names and photos from your local address book.
+- **Notifications:** alert you to new messages with Quick Reply, Copy OTP, and async Mark Read (suppressed for the active conversation).
+- **Default SMS app:** prompted on launch until granted, with a persistent banner when declined for the session.
 
 ---
 
 ## Credits
 
-- Design system adapted from [Expressive Clock](https://github.com/samuelbeckman/expressive-clock)
-  by Samuel Beckman, itself based on Material Clock by Rayane Bouafia (MIT). See
-  [`licenses/LICENSE-MIT-material-clock.txt`](licenses/LICENSE-MIT-material-clock.txt).
-- [Google Sans Flex](https://fonts.google.com/specimen/Google+Sans+Flex), SIL Open Font License 1.1.
-  See [`licenses/OFL-1.1.txt`](licenses/OFL-1.1.txt).
+- Glass optics powered by [Glasmio](https://github.com/NEORUAA/Glasmio) (Apache 2.0).
+- Sync, composer, and notification patterns inspired by [Quik](https://github.com/octoshrimpy/quik) (GPL-3.0).
+- Forked from [Najeer-k11/Messages-FlutterApp](https://github.com/Najeer-k11/Messages-FlutterApp).
+- [Google Sans Flex](https://fonts.google.com/specimen/Google+Sans+Flex), SIL Open Font License 1.1. See [`licenses/OFL-1.1.txt`](licenses/OFL-1.1.txt).
 
 ---
 
@@ -239,4 +202,4 @@ See the [LICENSE](LICENSE) file for details.
 
 ---
 
-Made by [Najeer](https://github.com/Najeer-k11).
+Maintained by [Divyanshu](https://github.com/workbydivyanshu).
