@@ -41,7 +41,9 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
@@ -152,6 +154,7 @@ fun LiquidTabBar(
     compact: Boolean = false,
 ) {
     val colors = MessagesTheme.colors
+    val haptics = LocalHapticFeedback.current
     val slotMain = if (vertical) 52.dp else if (compact) 52.dp else 58.dp
     val cross = if (vertical) 56.dp else if (compact) 48.dp else 56.dp
     val shape = RoundedCornerShape(999.dp)
@@ -207,7 +210,10 @@ fun LiquidTabBar(
                 )
                 Box(
                     modifier = (if (vertical) Modifier.fillMaxWidth().height(slotMain) else Modifier.fillMaxHeight().width(slotMain))
-                        .clickable(role = Role.Tab) { onSelect(idx) }
+                        .clickable(role = Role.Tab) {
+                            if (!isSelected) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onSelect(idx)
+                        }
                         .semantics {
                             selected = isSelected
                             contentDescription = if (tab.badge > 0) "${tab.label}, ${tab.badge} unread" else tab.label

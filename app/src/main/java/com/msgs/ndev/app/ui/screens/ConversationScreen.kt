@@ -90,8 +90,10 @@ import com.msgs.ndev.app.data.ThreadItem
 import com.msgs.ndev.app.ui.glass.AvatarView
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.ime
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import com.msgs.ndev.app.ui.glass.GlassIconButton
 import com.msgs.ndev.app.ui.glass.LiquidGlassMenu
@@ -130,6 +132,7 @@ fun ConversationScreen(
     onBack: () -> Unit,
 ) {
     val context = LocalContext.current
+    val haptics = LocalHapticFeedback.current
     val colors = MessagesTheme.colors
     val scope = rememberCoroutineScope()
     val backdrop = rememberGlasmioBackdrop()
@@ -587,9 +590,13 @@ fun ConversationScreen(
                             onClickLabel = "Send message",
                             onLongClickLabel = "Schedule message",
                             onLongClick = {
-                                if (draft.isNotBlank()) showScheduleDialog = true
+                                if (draft.isNotBlank()) {
+                                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    showScheduleDialog = true
+                                }
                             },
                             onClick = {
+                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 val prevText = pendingSendText
                                 val prevMedia = pendingSendMedia
                                 if (prevText != null || prevMedia.isNotEmpty()) {

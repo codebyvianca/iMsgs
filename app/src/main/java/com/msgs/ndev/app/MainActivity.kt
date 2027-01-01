@@ -14,6 +14,11 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -274,8 +279,23 @@ class MainActivity : ComponentActivity() {
                         .glasmioSource(promptBackdrop)
                         .background(MessagesTheme.colors.background),
                 ) {
+                val screenKey = when {
+                    !settings.onboardingDone -> "onboarding"
+                    showSettings -> "settings"
+                    activeThread != null -> "chat_${activeThread.normalizedAddress}"
+                    else -> "inbox"
+                }
+                val reducedMotion = MessagesTheme.colors.reducedMotion
+                AnimatedContent(
+                    targetState = screenKey,
+                    transitionSpec = {
+                        val ms = if (reducedMotion) 0 else 180
+                        fadeIn(tween(ms)) togetherWith fadeOut(tween(ms))
+                    },
+                    label = "root_screen_transition",
+                ) { key ->
                 when {
-                    !settings.onboardingDone -> OnboardingScreens(
+                    key == "onboarding" -> OnboardingScreens(
                         settings = settings,
                         repository = repository,
                         onUpdateSettings = settingsStore::update,
@@ -287,7 +307,7 @@ class MainActivity : ComponentActivity() {
                         },
                     )
 
-                    showSettings -> SettingsScreen(
+                    key == "settings" -> SettingsScreen(
                         settings = settings,
                         repository = repository,
                         onUpdate = settingsStore::update,
@@ -300,7 +320,7 @@ class MainActivity : ComponentActivity() {
                         onBack = { showSettings = false },
                     )
 
-                    activeThread != null -> ConversationScreen(
+                    key.startsWith("chat_") && activeThread != null -> ConversationScreen(
                         thread = activeThread,
                         messages = snapshot.messagesByAddress[activeThread.normalizedAddress].orEmpty(),
                         repository = repository,
@@ -325,6 +345,7 @@ class MainActivity : ComponentActivity() {
                         onOpenSettings = { showSettings = true },
                         onUpdateSettings = settingsStore::update,
                     )
+                }
                 }
 
                 if (showCompose) {
