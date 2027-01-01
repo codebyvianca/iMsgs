@@ -77,6 +77,8 @@ import com.msgs.ndev.app.data.MessagesRepository
 import com.msgs.ndev.app.data.Parsers
 import com.msgs.ndev.app.data.ThreadItem
 import com.msgs.ndev.app.ui.glass.AvatarView
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.ime
 import androidx.compose.ui.text.font.FontWeight
 import com.msgs.ndev.app.ui.glass.GlassIconButton
 import com.msgs.ndev.app.ui.glass.LiquidGlassMenu
@@ -170,10 +172,17 @@ fun ConversationScreen(
                 .background(colors.background)
                 .topBlur(88.dp, colors.barBackdrop, colors.separator, soft = true),
         ) {
+            val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+            val imeBottom = WindowInsets.ime.asPaddingValues().calculateBottomPadding()
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
                 reverseLayout = true,
-                contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 112.dp, bottom = 92.dp),
+                contentPadding = PaddingValues(
+                    start = 12.dp,
+                    end = 12.dp,
+                    top = 112.dp,
+                    bottom = maxOf(navBottom, imeBottom) + 108.dp,
+                ),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 itemsIndexed(messages, key = { _, m -> m.id }) { idx, msg ->
