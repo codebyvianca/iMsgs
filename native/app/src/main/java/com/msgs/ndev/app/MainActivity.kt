@@ -178,6 +178,11 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
+            DisposableEffect(activeThread?.normalizedAddress) {
+                ActiveConversationManager.setActive(activeThread?.normalizedAddress)
+                onDispose { ActiveConversationManager.setActive(null) }
+            }
+
             DisposableEffect(lifecycleOwner) {
                 repository.startObserving { scope.launch { repository.sync() } }
                 val observer = LifecycleEventObserver { _, event ->

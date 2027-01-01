@@ -35,7 +35,7 @@ class HeadlessSmsSendService : Service() {
     private fun sendSmsHeadless(address: String, body: String) {
         try {
             val smsManager: SmsManager = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                getSystemService(SmsManager::class.java) ?: SmsManager.getDefault()
+                getSystemService(SmsManager::class.java) ?: return
             } else {
                 @Suppress("DEPRECATION")
                 SmsManager.getDefault()

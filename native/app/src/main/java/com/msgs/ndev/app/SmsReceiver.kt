@@ -127,7 +127,7 @@ class SmsReceiver : BroadcastReceiver() {
     /** Also used by [MmsStatusReceiver] for incoming MMS. */
     fun showNotification(context: Context, sender: String, body: String) {
         // Muted or reported as spam: the message is stored, but stays quiet.
-        if (SilencedThreads.isSilenced(context, sender)) return
+        if (SilencedThreads.isSilenced(context, sender) || ActiveConversationManager.isActive(sender)) return
         val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
 
         // Create notification channel

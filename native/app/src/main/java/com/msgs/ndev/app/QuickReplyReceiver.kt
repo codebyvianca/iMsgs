@@ -31,7 +31,7 @@ class QuickReplyReceiver : BroadcastReceiver() {
         // Send SMS
         try {
             val smsManager: SmsManager = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                context.getSystemService(SmsManager::class.java) ?: SmsManager.getDefault()
+                context.getSystemService(SmsManager::class.java) ?: return
             } else {
                 @Suppress("DEPRECATION")
                 SmsManager.getDefault()
