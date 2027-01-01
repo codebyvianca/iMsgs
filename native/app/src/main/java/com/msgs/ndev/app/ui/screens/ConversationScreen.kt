@@ -79,6 +79,8 @@ import com.msgs.ndev.app.data.ThreadItem
 import com.msgs.ndev.app.ui.glass.AvatarView
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.ime
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import com.msgs.ndev.app.ui.glass.GlassIconButton
 import com.msgs.ndev.app.ui.glass.LiquidGlassMenu
@@ -126,6 +128,8 @@ fun ConversationScreen(
     var pendingSendText by remember { mutableStateOf<String?>(null) }
     var pendingSendMedia by remember { mutableStateOf<List<Uri>>(emptyList()) }
     var pendingSendJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+    val density = LocalDensity.current
+    var composerHeightDp by remember { mutableStateOf(96.dp) }
 
     fun dispatchSend(text: String, media: List<Uri>) {
         scope.launch {
@@ -172,8 +176,6 @@ fun ConversationScreen(
                 .background(colors.background)
                 .topBlur(88.dp, colors.barBackdrop, colors.separator, soft = true),
         ) {
-            val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-            val imeBottom = WindowInsets.ime.asPaddingValues().calculateBottomPadding()
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
                 reverseLayout = true,
@@ -181,7 +183,7 @@ fun ConversationScreen(
                     start = 12.dp,
                     end = 12.dp,
                     top = 112.dp,
-                    bottom = maxOf(navBottom, imeBottom) + 108.dp,
+                    bottom = composerHeightDp + 12.dp,
                 ),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
@@ -319,6 +321,7 @@ fun ConversationScreen(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
+                .onSizeChanged { composerHeightDp = with(density) { it.height.toDp() } }
                 .windowInsetsPadding(WindowInsets.navigationBars)
                 .imePadding()
                 .padding(horizontal = 12.dp, vertical = 8.dp),
