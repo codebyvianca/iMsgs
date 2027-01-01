@@ -77,6 +77,7 @@ import com.msgs.ndev.app.data.MessagesRepository
 import com.msgs.ndev.app.data.Parsers
 import com.msgs.ndev.app.data.ThreadItem
 import com.msgs.ndev.app.ui.glass.AvatarView
+import androidx.compose.ui.text.font.FontWeight
 import com.msgs.ndev.app.ui.glass.GlassIconButton
 import com.msgs.ndev.app.ui.glass.LiquidGlassMenu
 import com.msgs.ndev.app.ui.glass.MenuAction
@@ -120,6 +121,22 @@ fun ConversationScreen(
     var showMenu by remember { mutableStateOf(false) }
     var selectedMessage by remember { mutableStateOf<MessageItem?>(null) }
     var isBlocked by remember(thread.address) { mutableStateOf(false) }
+    var pendingSendText by remember { mutableStateOf<String?>(null) }
+    var pendingSendMedia by remember { mutableStateOf<List<Uri>>(emptyList()) }
+    var pendingSendJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+
+    fun dispatchSend(text: String, media: List<Uri>) {
+        scope.launch {
+            runCatching {
+                if (media.isNotEmpty()) repository.sendMms(thread.address, text.ifBlank { null }, media)
+                else repository.sendSms(thread.address, text, deliveryReports)
+                repository.sync()
+            }.onFailure {
+                Toast.makeText(context, "Couldn't send message", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
     val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(3)) { uris ->
         attachments = uris.take(3)
     }
@@ -303,6 +320,42 @@ fun ConversationScreen(
                         .clickable { attachments = emptyList() },
                 )
             }
+            val queuedText = pendingSendText
+            if (queuedText != null || pendingSendMedia.isNotEmpty()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 8.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(colors.accentContainer)
+                        .border(0.75.dp, colors.accent.copy(alpha = 0.3f), RoundedCornerShape(14.dp))
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(
+                        text = "Sending in 3s…",
+                        color = colors.label,
+                        style = MessagesType.footnote.copy(fontWeight = FontWeight.Medium),
+                    )
+                    Text(
+                        text = "Undo",
+                        color = colors.accent,
+                        style = MessagesType.callout.copy(fontWeight = FontWeight.SemiBold),
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .clickable {
+                                pendingSendJob?.cancel()
+                                pendingSendJob = null
+                                draft = pendingSendText.orEmpty()
+                                attachments = pendingSendMedia
+                                pendingSendText = null
+                                pendingSendMedia = emptyList()
+                            }
+                            .padding(horizontal = 10.dp, vertical = 2.dp),
+                    )
+                }
+            }
             Row(
                 verticalAlignment = Alignment.Bottom,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -352,19 +405,25 @@ fun ConversationScreen(
                         .clip(CircleShape)
                         .background(if (canSend) colors.accent else colors.tertiaryBackground)
                         .clickable(enabled = canSend) {
+                            val prevText = pendingSendText
+                            val prevMedia = pendingSendMedia
+                            if (prevText != null || prevMedia.isNotEmpty()) {
+                                pendingSendJob?.cancel()
+                                dispatchSend(prevText.orEmpty(), prevMedia)
+                            }
                             val text = draft.trim()
                             val media = attachments
                             draft = ""
                             attachments = emptyList()
                             repository.saveDraft(thread.address, "")
-                            scope.launch {
-                                runCatching {
-                                    if (media.isNotEmpty()) repository.sendMms(thread.address, text.ifBlank { null }, media)
-                                    else repository.sendSms(thread.address, text, deliveryReports)
-                                    repository.sync()
-                                }.onFailure {
-                                    Toast.makeText(context, "Couldn't send message", Toast.LENGTH_SHORT).show()
-                                }
+                            pendingSendText = text
+                            pendingSendMedia = media
+                            pendingSendJob = scope.launch {
+                                kotlinx.coroutines.delay(3000L)
+                                pendingSendText = null
+                                pendingSendMedia = emptyList()
+                                pendingSendJob = null
+                                dispatchSend(text, media)
                             }
                         },
                     contentAlignment = Alignment.Center,
