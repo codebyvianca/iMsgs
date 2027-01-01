@@ -59,8 +59,10 @@ import androidx.core.view.WindowCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.msgs.ndev.app.data.InboxSection
 import com.msgs.ndev.app.data.MessagesRepository
 import com.msgs.ndev.app.data.Parsers
+import com.msgs.ndev.app.data.SectionBackStack
 import com.msgs.ndev.app.data.SettingsStore
 import com.msgs.ndev.app.data.ThreadItem
 import com.msgs.ndev.app.ui.glass.glasmioSource
@@ -95,6 +97,7 @@ class MainActivity : ComponentActivity() {
             val scope = rememberCoroutineScope()
 
             var activeThreadAddress by remember { mutableStateOf<String?>(null) }
+            var sectionStack by remember { mutableStateOf(listOf(InboxSection.CHATS)) }
             var showSettings by remember { mutableStateOf(false) }
             var showCompose by remember { mutableStateOf(false) }
             var isDefaultSms by remember { mutableStateOf(DefaultSmsApp.isDefault(this)) }
@@ -191,8 +194,9 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
-            BackHandler(enabled = showSettings || activeThread != null) {
+            BackHandler(enabled = showCompose || showSettings || activeThread != null) {
                 when {
+                    showCompose -> showCompose = false
                     showSettings -> showSettings = false
                     activeThread != null -> activeThreadAddress = null
                 }
@@ -308,6 +312,10 @@ class MainActivity : ComponentActivity() {
                         settings = settings,
                         snapshot = snapshot,
                         repository = repository,
+                        section = SectionBackStack.current(sectionStack),
+                        canPopSection = sectionStack.size > 1,
+                        onSelectSection = { target -> sectionStack = SectionBackStack.push(sectionStack, target) },
+                        onPopSection = { sectionStack = SectionBackStack.pop(sectionStack) },
                         isDefaultSms = isDefaultSms,
                         onRequestDefaultSms = { promptDefaultSms() },
                         onOpenThread = { activeThreadAddress = it.address },

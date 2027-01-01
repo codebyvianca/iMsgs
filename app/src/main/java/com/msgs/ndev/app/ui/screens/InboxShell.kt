@@ -133,6 +133,10 @@ fun InboxShell(
     settings: AppSettings,
     snapshot: InboxSnapshot,
     repository: MessagesRepository,
+    section: InboxSection = InboxSection.CHATS,
+    canPopSection: Boolean = false,
+    onSelectSection: (InboxSection) -> Unit = {},
+    onPopSection: () -> Unit = {},
     isDefaultSms: Boolean = true,
     onRequestDefaultSms: () -> Unit = {},
     onOpenThread: (ThreadItem) -> Unit,
@@ -146,7 +150,6 @@ fun InboxShell(
     val backdrop = rememberGlasmioBackdrop()
     val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
 
-    var section by remember { mutableStateOf(InboxSection.CHATS) }
     var searchMode by remember { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf("") }
     var menuExpanded by remember { mutableStateOf(false) }
@@ -168,7 +171,7 @@ fun InboxShell(
     }
     val listState = rememberLazyListState()
 
-    BackHandler(enabled = actionThread != null || menuExpanded || searchMode || section != InboxSection.CHATS) {
+    BackHandler(enabled = actionThread != null || menuExpanded || searchMode || canPopSection || section != InboxSection.CHATS) {
         when {
             actionThread != null -> actionThread = null
             menuExpanded -> menuExpanded = false
@@ -176,7 +179,8 @@ fun InboxShell(
                 searchQuery = ""
                 searchMode = false
             }
-            section != InboxSection.CHATS -> section = InboxSection.CHATS
+            canPopSection -> onPopSection()
+            section != InboxSection.CHATS -> onSelectSection(InboxSection.CHATS)
         }
     }
 
@@ -242,7 +246,7 @@ fun InboxShell(
                     unreadCount = unreadCount,
                     archivedCount = snapshot.archived.size,
                     spamCount = snapshot.spam.size,
-                    onSelect = { section = it },
+                    onSelect = onSelectSection,
                     onOpenSettings = onOpenSettings,
                     onCollapse = { sidebarOpen = false },
                 )
@@ -493,12 +497,14 @@ fun InboxShell(
                             shrunk = shrunk,
                             compact = true,
                             onSelectTab = {
-                                section = when (it) {
-                                    0 -> InboxSection.CHATS
-                                    1 -> InboxSection.UNREAD
-                                    2 -> InboxSection.MONEY
-                                    else -> InboxSection.CODES
-                                }
+                                onSelectSection(
+                                    when (it) {
+                                        0 -> InboxSection.CHATS
+                                        1 -> InboxSection.UNREAD
+                                        2 -> InboxSection.MONEY
+                                        else -> InboxSection.CODES
+                                    },
+                                )
                             },
                             onExpand = { manuallyExpanded = true },
                             onMenu = { menuExpanded = true },
@@ -540,12 +546,14 @@ fun InboxShell(
                             vertical = true,
                             compact = true,
                             onSelect = {
-                                section = when (it) {
-                                    0 -> InboxSection.CHATS
-                                    1 -> InboxSection.UNREAD
-                                    2 -> InboxSection.MONEY
-                                    else -> InboxSection.CODES
-                                }
+                                onSelectSection(
+                                    when (it) {
+                                        0 -> InboxSection.CHATS
+                                        1 -> InboxSection.UNREAD
+                                        2 -> InboxSection.MONEY
+                                        else -> InboxSection.CODES
+                                    },
+                                )
                             },
                         )
                         GlassIconButton(
@@ -573,12 +581,14 @@ fun InboxShell(
                             compact = settings.barLayout == BarLayout.COMPACT,
                             onSelectTab = {
                                 manuallyExpanded = false
-                                section = when (it) {
-                                    0 -> InboxSection.CHATS
-                                    1 -> InboxSection.UNREAD
-                                    2 -> InboxSection.MONEY
-                                    else -> InboxSection.CODES
-                                }
+                                onSelectSection(
+                                    when (it) {
+                                        0 -> InboxSection.CHATS
+                                        1 -> InboxSection.UNREAD
+                                        2 -> InboxSection.MONEY
+                                        else -> InboxSection.CODES
+                                    },
+                                )
                             },
                             onExpand = { manuallyExpanded = true },
                             onMenu = { menuExpanded = true },
@@ -597,10 +607,10 @@ fun InboxShell(
                         MenuAction("Search messages", Icons.Rounded.Search) { searchMode = true },
                         MenuAction("Mark all read", Icons.Rounded.MarkChatRead) { scope.launch { repository.markAllRead() } },
                         MenuAction("Archived", Icons.Rounded.Archive, trailing = "${snapshot.archived.size}") {
-                            section = InboxSection.ARCHIVED
+                            onSelectSection(InboxSection.ARCHIVED)
                         },
                         MenuAction("Spam", Icons.Rounded.Report, trailing = "${snapshot.spam.size}") {
-                            section = InboxSection.SPAM
+                            onSelectSection(InboxSection.SPAM)
                         },
                         MenuAction("Settings", Icons.Rounded.Settings, onClick = onOpenSettings),
                     ),
