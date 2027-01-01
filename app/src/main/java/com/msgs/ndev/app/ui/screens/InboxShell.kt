@@ -70,12 +70,14 @@ import androidx.compose.material.icons.rounded.Report
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.SouthWest
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
@@ -164,6 +166,7 @@ fun InboxShell(
         mutableStateOf(isLandscape && settings.showSidebarInLandscape)
     }
     var actionThread by remember { mutableStateOf<ThreadItem?>(null) }
+    var pendingSwipe by remember { mutableStateOf<Pair<ThreadItem, Boolean>?>(null) }
     var moneyPeriodDays by remember { mutableStateOf(30) }
     val moneyPeriodTxns = remember(snapshot.transactions, moneyPeriodDays) {
         val cutoffMs = System.currentTimeMillis() - moneyPeriodDays * 86_400_000L
@@ -475,11 +478,13 @@ fun InboxShell(
                                                     when (dismissState.currentValue) {
                                                         SwipeToDismissBoxValue.StartToEnd -> {
                                                             haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                                            repository.setArchived(thread.address, true)
+                                                            pendingSwipe = thread to false
+                                                            dismissState.snapTo(SwipeToDismissBoxValue.Settled)
                                                         }
                                                         SwipeToDismissBoxValue.EndToStart -> {
                                                             haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                                                            repository.deleteThread(thread.address, thread.nativeThreadId)
+                                                            pendingSwipe = thread to true
+                                                            dismissState.snapTo(SwipeToDismissBoxValue.Settled)
                                                         }
                                                         SwipeToDismissBoxValue.Settled -> Unit
                                                     }
@@ -665,6 +670,47 @@ fun InboxShell(
                         MenuAction("Settings", Icons.Rounded.Settings, onClick = onOpenSettings),
                     ),
                 )
+
+                pendingSwipe?.let { (swipedThread, isDelete) ->
+                    AlertDialog(
+                        onDismissRequest = { pendingSwipe = null },
+                        containerColor = colors.cardBackground,
+                        titleContentColor = colors.label,
+                        textContentColor = colors.secondaryLabel,
+                        title = {
+                            Text(if (isDelete) "Delete this chat?" else "Archive this chat?", style = MessagesType.headline)
+                        },
+                        text = {
+                            Text(
+                                if (isDelete) {
+                                    "\"${swipedThread.senderName}\" will be permanently deleted. This can't be undone."
+                                } else {
+                                    "\"${swipedThread.senderName}\" will move to Archived. You can unarchive it anytime."
+                                },
+                                style = MessagesType.callout,
+                            )
+                        },
+                        confirmButton = {
+                            TextButton(onClick = {
+                                pendingSwipe = null
+                                scope.launch {
+                                    if (isDelete) repository.deleteThread(swipedThread.address, swipedThread.nativeThreadId)
+                                    else repository.setArchived(swipedThread.address, true)
+                                }
+                            }) {
+                                Text(
+                                    if (isDelete) "Delete" else "Archive",
+                                    color = if (isDelete) colors.destructive else colors.accent,
+                                )
+                            }
+                        },
+                        dismissButton = {
+                            TextButton(onClick = { pendingSwipe = null }) {
+                                Text("Cancel", color = colors.secondaryLabel)
+                            }
+                        },
+                    )
+                }
 
                 val selected = actionThread
                 if (selected != null) {
