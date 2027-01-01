@@ -91,7 +91,9 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import com.msgs.ndev.app.R
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -1131,7 +1133,11 @@ private fun MoneySummaryCard(
 ) {
     val colors = MessagesTheme.colors
     val net = received - spent
-    val periods = listOf(1 to "Day", 7 to "Week", 30 to "Month")
+    val periods = listOf(
+        1 to stringResource(R.string.money_period_day),
+        7 to stringResource(R.string.money_period_week),
+        30 to stringResource(R.string.money_period_month),
+    )
 
     Column(
         modifier = Modifier
@@ -1180,7 +1186,7 @@ private fun MoneySummaryCard(
         ) {
             val amountStyle = MessagesType.tabularAmount.copy(fontSize = 14.5.sp, lineHeight = 18.sp)
             Column(modifier = Modifier.weight(1f)) {
-                Text("Received", color = colors.secondaryLabel, style = MessagesType.caption, maxLines = 1)
+                Text(stringResource(R.string.money_received), color = colors.secondaryLabel, style = MessagesType.caption, maxLines = 1)
                 Text(
                     text = "+${Parsers.formatInr(received)}",
                     color = colors.green,
@@ -1191,7 +1197,7 @@ private fun MoneySummaryCard(
                 )
             }
             Column(modifier = Modifier.weight(1f)) {
-                Text("Spent", color = colors.secondaryLabel, style = MessagesType.caption, maxLines = 1)
+                Text(stringResource(R.string.money_spent), color = colors.secondaryLabel, style = MessagesType.caption, maxLines = 1)
                 Text(
                     text = "−${Parsers.formatInr(spent)}",
                     color = colors.destructive,
@@ -1202,7 +1208,7 @@ private fun MoneySummaryCard(
                 )
             }
             Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.End) {
-                Text("Net", color = colors.secondaryLabel, style = MessagesType.caption, maxLines = 1)
+                Text(stringResource(R.string.money_net), color = colors.secondaryLabel, style = MessagesType.caption, maxLines = 1)
                 val prefix = if (net >= 0) "+" else "−"
                 Text(
                     text = "$prefix${Parsers.formatInr(kotlin.math.abs(net))}",

@@ -34,6 +34,8 @@ class SettingsStore(private val context: Context) {
                 ?: AppIconChoice.DEFAULT,
             deliveryReports = prefs.getBoolean("delivery_reports", true),
             reduceMotion = prefs.getBoolean("reduce_motion", false),
+            reduceTransparency = prefs.getBoolean("reduce_transparency", false),
+            biometricLockEnabled = prefs.getBoolean("biometric_lock_enabled", false),
             profileName = prefs.getString("profile_name", "") ?: "",
             profilePhotoUri = prefs.getString("profile_photo_uri", null),
             preferredSimId = prefs.getInt("preferred_sim_id", -1).takeIf { it >= 0 },
@@ -59,6 +61,8 @@ class SettingsStore(private val context: Context) {
             .putString("app_icon", next.appIcon.name)
             .putBoolean("delivery_reports", next.deliveryReports)
             .putBoolean("reduce_motion", next.reduceMotion)
+            .putBoolean("reduce_transparency", next.reduceTransparency)
+            .putBoolean("biometric_lock_enabled", next.biometricLockEnabled)
             .putString("profile_name", next.profileName)
             .putString("profile_photo_uri", next.profilePhotoUri)
             .putInt("preferred_sim_id", next.preferredSimId ?: -1)

@@ -11,10 +11,25 @@
     <string name="action_cancel">रद्द करें</string>
     <string name="action_settings">सेटिंग्स</string>
     <string name="default_sms_title">iMsgs को डिफ़ॉल्ट SMS ऐप बनाएं</string>
+    <string name="default_sms_body">संदेश भेजने, प्राप्त करने और व्यवस्थित करने के लिए iMsgs को अपना डिफ़ॉल्ट SMS ऐप बनाएं।</string>
     <string name="default_sms_set">डिफ़ॉल्ट बनाएं</string>
     <string name="default_sms_later">अभी नहीं</string>
+    <string name="app_lock_prompt_title">iMsgs अनलॉक करें</string>
+    <string name="app_lock_prompt_subtitle">अपने संदेश देखने के लिए फ़िंगरप्रिंट, फ़ेस या पिन का उपयोग करें।</string>
+    <string name="app_lock_unlock">अनलॉक करें</string>
+    <string name="settings_reduce_transparency">पारदर्शिता कम करें</string>
+    <string name="settings_reduce_transparency_sub">लाइव ग्लास ब्लर की जगह ठोस सतहें</string>
+    <string name="settings_app_lock">ऐप लॉक</string>
+    <string name="settings_app_lock_sub">iMsgs खोलने पर बायोमेट्रिक या पिन मांगें</string>
+    <string name="settings_app_lock_unavailable">पहले स्क्रीन लॉक या बायोमेट्रिक सेट करें</string>
     <string name="composer_placeholder">टेक्स्ट संदेश</string>
     <string name="sending_in_3s">3 सेकंड में भेजा जा रहा है…</string>
     <string name="not_sent_retry">नहीं भेजा गया · फिर कोशिश करें</string>
     <string name="delivered">पहुंच गया</string>
+    <string name="money_received">प्राप्त</string>
+    <string name="money_spent">खर्च</string>
+    <string name="money_net">शुद्ध</string>
+    <string name="money_period_day">दिन</string>
+    <string name="money_period_week">सप्ताह</string>
+    <string name="money_period_month">महीना</string>
 </resources>

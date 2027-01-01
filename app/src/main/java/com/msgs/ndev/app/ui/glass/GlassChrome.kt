@@ -80,10 +80,10 @@ fun Modifier.safariGlassSurface(
     cornerRadiusDp: Float = 24f,
 ): Modifier {
     val tint = if (elevated) colors.glassElevated else colors.glassSurface
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+    if (colors.reduceTransparency || Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
         return glassShadow(shape, shadowBlur, if (colors.isDark) 0.45f else 0.14f)
             .clip(shape)
-            .background(tint.copy(alpha = tint.alpha.coerceAtLeast(0.92f)))
+            .background(if (elevated) colors.cardBackground else colors.background.copy(alpha = 0.96f))
             .glassRim(shape, colors.isDark)
     }
     return glasmioChrome(

@@ -64,6 +64,7 @@ data class MessagesColors(
     val scrim: Color,
     val liquidGlassTint: Float,
     val reducedMotion: Boolean,
+    val reduceTransparency: Boolean = false,
 )
 
 private val SageCreamLight = MessagesColors(
@@ -257,6 +258,7 @@ fun ProvideMessagesTheme(
     themeMode: ThemeModePref,
     liquidGlassTint: Float,
     reduceMotionPref: Boolean,
+    reduceTransparency: Boolean = false,
     statusTintColor: Color? = null,
     content: @Composable () -> Unit,
 ) {
@@ -284,6 +286,7 @@ fun ProvideMessagesTheme(
         },
         liquidGlassTint = clampedTint,
         reducedMotion = reduced,
+        reduceTransparency = reduceTransparency,
     )
 
     val m3Scheme = if (useDark) {
@@ -332,8 +335,8 @@ fun ProvideMessagesTheme(
     )
 
     val appearance = GlassAppearance(
-        liquidGlassEnabled = true,
-        reduceTransparency = false,
+        liquidGlassEnabled = !reduceTransparency,
+        reduceTransparency = reduceTransparency,
         adaptiveColorScheme = false,
         glassDiffusion = clampedTint,
     )

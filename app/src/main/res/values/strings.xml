@@ -11,10 +11,25 @@
     <string name="action_cancel">Cancel</string>
     <string name="action_settings">Settings</string>
     <string name="default_sms_title">Set iMsgs as default</string>
+    <string name="default_sms_body">Make iMsgs your default SMS app so you can send, receive, and organize texts seamlessly.</string>
     <string name="default_sms_set">Set default</string>
     <string name="default_sms_later">Not now</string>
+    <string name="app_lock_prompt_title">Unlock iMsgs</string>
+    <string name="app_lock_prompt_subtitle">Use fingerprint, face, or device PIN to view your messages.</string>
+    <string name="app_lock_unlock">Unlock</string>
+    <string name="settings_reduce_transparency">Reduce transparency</string>
+    <string name="settings_reduce_transparency_sub">Solid surfaces instead of live glass blur</string>
+    <string name="settings_app_lock">App lock</string>
+    <string name="settings_app_lock_sub">Require biometric or PIN when opening iMsgs</string>
+    <string name="settings_app_lock_unavailable">Set up a screen lock or biometric first</string>
     <string name="composer_placeholder">Text message</string>
     <string name="sending_in_3s">Sending in 3s…</string>
     <string name="not_sent_retry">Not sent · Tap to retry</string>
     <string name="delivered">Delivered</string>
+    <string name="money_received">Received</string>
+    <string name="money_spent">Spent</string>
+    <string name="money_net">Net</string>
+    <string name="money_period_day">Day</string>
+    <string name="money_period_week">Week</string>
+    <string name="money_period_month">Month</string>
 </resources>

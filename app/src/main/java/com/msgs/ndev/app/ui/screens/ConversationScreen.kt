@@ -75,7 +75,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.msgs.ndev.app.R
 import androidx.compose.ui.unit.sp
 import com.msgs.ndev.app.ScheduledMessageReceiver
 import com.msgs.ndev.app.SimManager
@@ -339,7 +341,7 @@ fun ConversationScreen(
                             onClick = {
                                 scope.launch {
                                     if (!repository.canBlock()) {
-                                        Toast.makeText(context, "Set Messages as default SMS app to block", Toast.LENGTH_SHORT).show()
+                                        Toast.makeText(context, "Set iMsgs as default SMS app to block", Toast.LENGTH_SHORT).show()
                                         return@launch
                                     }
                                     if (isBlocked) repository.unblockNumber(thread.address)
@@ -491,12 +493,12 @@ fun ConversationScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
                     Text(
-                        text = "Sending in 3s…",
+                        text = stringResource(R.string.sending_in_3s),
                         color = colors.label,
                         style = MessagesType.footnote.copy(fontWeight = FontWeight.Medium),
                     )
                     Text(
-                        text = "Undo",
+                        text = stringResource(R.string.action_undo),
                         color = colors.accent,
                         style = MessagesType.callout.copy(fontWeight = FontWeight.SemiBold),
                         modifier = Modifier
@@ -534,7 +536,7 @@ fun ConversationScreen(
                 ) {
                     Box(modifier = Modifier.weight(1f)) {
                         if (draft.isEmpty()) {
-                            Text("Text message", color = colors.secondaryLabel, style = MessagesType.body)
+                            Text(stringResource(R.string.composer_placeholder), color = colors.secondaryLabel, style = MessagesType.body)
                         }
                         BasicTextField(
                             value = draft,
@@ -759,7 +761,7 @@ private fun MessageRow(
                     modifier = Modifier.size(13.dp),
                 )
                 Text(
-                    if (msg.failed) "Not sent · Tap to retry" else "Delivered",
+                    stringResource(if (msg.failed) R.string.not_sent_retry else R.string.delivered),
                     color = if (msg.failed) colors.destructive else colors.secondaryLabel,
                     style = MessagesType.caption,
                 )

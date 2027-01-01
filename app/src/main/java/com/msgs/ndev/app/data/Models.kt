@@ -120,6 +120,8 @@ data class AppSettings(
     val appIcon: AppIconChoice = AppIconChoice.DEFAULT,
     val deliveryReports: Boolean = true,
     val reduceMotion: Boolean = false,
+    val reduceTransparency: Boolean = false,
+    val biometricLockEnabled: Boolean = false,
     val profileName: String = "",
     val profilePhotoUri: String? = null,
     val preferredSimId: Int? = null,

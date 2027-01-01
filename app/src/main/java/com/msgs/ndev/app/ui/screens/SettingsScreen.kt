@@ -54,6 +54,8 @@ import androidx.compose.material.icons.rounded.DoneAll
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.FilterAlt
+import androidx.compose.material.icons.rounded.LayersClear
+import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.material.icons.rounded.PhotoCamera
@@ -86,6 +88,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -96,6 +99,8 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.msgs.ndev.app.BuildConfig
 import com.msgs.ndev.app.data.AppIconChoice
+import com.msgs.ndev.app.AppLock
+import com.msgs.ndev.app.R
 import com.msgs.ndev.app.ScheduledMessageReceiver
 import com.msgs.ndev.app.data.AppSettings
 import com.msgs.ndev.app.data.BarLayout
@@ -386,6 +391,15 @@ fun SettingsScreen(
                         ToggleRow(Icons.Rounded.SlowMotionVideo, "Reduce motion", "Crossfades instead of springs & bends", settings.reduceMotion) {
                             onUpdate { s -> s.copy(reduceMotion = it) }
                         }
+                        HairlineDivider()
+                        ToggleRow(
+                            Icons.Rounded.LayersClear,
+                            stringResource(R.string.settings_reduce_transparency),
+                            stringResource(R.string.settings_reduce_transparency_sub),
+                            settings.reduceTransparency,
+                        ) {
+                            onUpdate { s -> s.copy(reduceTransparency = it) }
+                        }
                     }
                 }
 
@@ -482,7 +496,7 @@ fun SettingsScreen(
                                             Toast.makeText(context, "Couldn't open default SMS settings", Toast.LENGTH_SHORT).show()
                                         }
                                 } else if (isDefault) {
-                                    Toast.makeText(context, "Messages is already your default SMS app", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, "iMsgs is already your default SMS app", Toast.LENGTH_SHORT).show()
                                 } else {
                                     Toast.makeText(context, "Default SMS selection isn't available here", Toast.LENGTH_SHORT).show()
                                 }
@@ -491,6 +505,19 @@ fun SettingsScreen(
                         HairlineDivider()
                         ToggleRow(Icons.Rounded.DoneAll, "Delivery reports", "Show Delivered under sent texts", settings.deliveryReports) {
                             onUpdate { s -> s.copy(deliveryReports = it) }
+                        }
+                        HairlineDivider()
+                        ToggleRow(
+                            Icons.Rounded.Lock,
+                            stringResource(R.string.settings_app_lock),
+                            stringResource(R.string.settings_app_lock_sub),
+                            settings.biometricLockEnabled,
+                        ) { enable ->
+                            if (enable && !AppLock.canAuthenticate(context)) {
+                                Toast.makeText(context, context.getString(R.string.settings_app_lock_unavailable), Toast.LENGTH_LONG).show()
+                            } else {
+                                onUpdate { s -> s.copy(biometricLockEnabled = enable) }
+                            }
                         }
                         HairlineDivider()
                         ActionRow(
@@ -610,7 +637,7 @@ fun SettingsScreen(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             GlassIconButton(Icons.AutoMirrored.Rounded.ArrowBack, "Back", backdrop, onClick = onBack)
-            Text("Settings", color = colors.label, style = MessagesType.title1)
+            Text(stringResource(R.string.action_settings), color = colors.label, style = MessagesType.title1)
         }
 
         if (showKeywords) {

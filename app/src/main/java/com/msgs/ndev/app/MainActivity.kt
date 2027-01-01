@@ -30,9 +30,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Sms
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.ui.res.stringResource
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -97,7 +99,22 @@ class MainActivity : ComponentActivity() {
             var showCompose by remember { mutableStateOf(false) }
             var isDefaultSms by remember { mutableStateOf(DefaultSmsApp.isDefault(this)) }
             var dismissedDefaultSmsPrompt by remember { mutableStateOf(false) }
+            var appLocked by remember { mutableStateOf(settingsStore.settings.value.biometricLockEnabled) }
             val lifecycleOwner = LocalLifecycleOwner.current
+
+            fun triggerUnlock() {
+                if (!settings.biometricLockEnabled || !AppLock.canAuthenticate(this)) {
+                    appLocked = false
+                    return
+                }
+                AppLock.authenticate(
+                    context = this,
+                    title = getString(R.string.app_lock_prompt_title),
+                    subtitle = getString(R.string.app_lock_prompt_subtitle),
+                    onSuccess = { appLocked = false },
+                    onError = {},
+                )
+            }
 
             val roleLauncher = rememberLauncherForActivityResult(
                 ActivityResultContracts.StartActivityForResult(),
@@ -189,12 +206,23 @@ class MainActivity : ComponentActivity() {
             DisposableEffect(lifecycleOwner) {
                 repository.startObserving { scope.launch { repository.sync() } }
                 val observer = LifecycleEventObserver { _, event ->
-                    if (event == Lifecycle.Event.ON_RESUME) {
-                        val nowDefault = DefaultSmsApp.isDefault(this@MainActivity)
-                        if (nowDefault != isDefaultSms) {
-                            isDefaultSms = nowDefault
-                            if (nowDefault) scope.launch { repository.sync() }
+                    when (event) {
+                        Lifecycle.Event.ON_RESUME -> {
+                            val nowDefault = DefaultSmsApp.isDefault(this@MainActivity)
+                            if (nowDefault != isDefaultSms) {
+                                isDefaultSms = nowDefault
+                                if (nowDefault) scope.launch { repository.sync() }
+                            }
+                            if (appLocked && settingsStore.settings.value.biometricLockEnabled) {
+                                triggerUnlock()
+                            }
                         }
+                        Lifecycle.Event.ON_STOP -> {
+                            if (settingsStore.settings.value.biometricLockEnabled) {
+                                appLocked = true
+                            }
+                        }
+                        else -> Unit
                     }
                 }
                 lifecycleOwner.lifecycle.addObserver(observer)
@@ -209,6 +237,7 @@ class MainActivity : ComponentActivity() {
                 themeMode = settings.themeMode,
                 liquidGlassTint = settings.liquidGlassTint,
                 reduceMotionPref = settings.reduceMotion,
+                reduceTransparency = settings.reduceTransparency,
                 statusTintColor = statusTint,
             ) {
                 val dark = MessagesTheme.colors.isDark
@@ -344,13 +373,13 @@ class MainActivity : ComponentActivity() {
                                 )
                             }
                             Text(
-                                text = "Set Messages as default",
+                                text = stringResource(R.string.default_sms_title),
                                 color = colors.label,
                                 style = MessagesType.title2,
                                 textAlign = TextAlign.Center,
                             )
                             Text(
-                                text = "Make Messages your default SMS app so you can send, receive, and organize texts seamlessly.",
+                                text = stringResource(R.string.default_sms_body),
                                 color = colors.secondaryLabel,
                                 style = MessagesType.callout,
                                 textAlign = TextAlign.Center,
@@ -370,7 +399,7 @@ class MainActivity : ComponentActivity() {
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     Text(
-                                        text = "Not now",
+                                        text = stringResource(R.string.default_sms_later),
                                         color = colors.label,
                                         style = MessagesType.callout.copy(fontWeight = FontWeight.Medium),
                                     )
@@ -385,11 +414,69 @@ class MainActivity : ComponentActivity() {
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     Text(
-                                        text = "Set default",
+                                        text = stringResource(R.string.default_sms_set),
                                         color = colors.onAccent,
                                         style = MessagesType.callout.copy(fontWeight = FontWeight.SemiBold),
                                     )
                                 }
+                            }
+                        }
+                    }
+                }
+
+                if (appLocked && settings.biometricLockEnabled) {
+                    val colors = MessagesTheme.colors
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .zIndex(200f)
+                            .background(colors.background)
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                                onClick = { triggerUnlock() },
+                            ),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .padding(horizontal = 32.dp)
+                                .fillMaxWidth()
+                                .safariGlassSurface(promptBackdrop, RoundedCornerShape(28.dp), colors, elevated = true, shadowBlur = 24.dp)
+                                .padding(28.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(14.dp),
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(64.dp)
+                                    .clip(CircleShape)
+                                    .background(colors.accentContainer),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(Icons.Rounded.Lock, contentDescription = null, tint = colors.accent, modifier = Modifier.size(30.dp))
+                            }
+                            Text(stringResource(R.string.app_lock_prompt_title), color = colors.label, style = MessagesType.title2)
+                            Text(
+                                stringResource(R.string.app_lock_prompt_subtitle),
+                                color = colors.secondaryLabel,
+                                style = MessagesType.callout,
+                                textAlign = TextAlign.Center,
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(48.dp)
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(colors.accent)
+                                    .clickable { triggerUnlock() },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    stringResource(R.string.app_lock_unlock),
+                                    color = colors.onAccent,
+                                    style = MessagesType.callout.copy(fontWeight = FontWeight.SemiBold),
+                                )
                             }
                         }
                     }
