@@ -31,23 +31,7 @@ Everything runs **100% on-device** — OTP extraction, bank/UPI Money summaries,
 
 ## Screenshots
 
-<table>
-  <tr>
-    <td align="center"><img src="screenshots/inbox_light.png" width="240" alt="Inbox with active one-time codes"><br><b>Inbox and codes</b></td>
-    <td align="center"><img src="screenshots/conversation_light.png" width="240" alt="Conversation with a photo message"><br><b>Conversation with photos</b></td>
-    <td align="center"><img src="screenshots/money_light.png" width="240" alt="Money tab with bank transactions"><br><b>Money</b></td>
-  </tr>
-  <tr>
-    <td align="center"><img src="screenshots/inbox_dark.png" width="240" alt="Inbox in dark mode"><br><b>Dark mode</b></td>
-    <td align="center"><img src="screenshots/conversation_dark.png" width="240" alt="Conversation in dark mode"><br><b>Conversation, dark</b></td>
-    <td align="center"><img src="screenshots/settings_light.png" width="240" alt="Settings with theme and colour options"><br><b>Settings</b></td>
-  </tr>
-  <tr>
-    <td align="center"><img src="screenshots/compose_light.png" width="240" alt="New message sheet with contacts"><br><b>New message</b></td>
-    <td align="center"><img src="screenshots/search_light.png" width="240" alt="Search across all messages"><br><b>Search</b></td>
-    <td align="center"><img src="screenshots/welcome_light.png" width="240" alt="First-run welcome screen"><br><b>Welcome</b></td>
-  </tr>
-</table>
+> Fresh redacted screenshots of **iMsgs** (with no personal phone numbers or real SMS content) will be added soon.
 
 ---
 
