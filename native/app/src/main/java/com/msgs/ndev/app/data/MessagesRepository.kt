@@ -25,6 +25,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withContext
 
 data class InboxSnapshot(
@@ -51,12 +52,20 @@ class MessagesRepository(
     val snapshot: StateFlow<InboxSnapshot> = _snapshot.asStateFlow()
 
     private val bitmapCache = object : LruCache<String, Bitmap>(64) {}
+    private val syncMutex = Mutex()
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private var pendingChangeRunnable: Runnable? = null
     private var observer: ContentObserver? = null
 
     fun startObserving(onChange: () -> Unit) {
         if (observer != null) return
-        val o = object : ContentObserver(Handler(Looper.getMainLooper())) {
-            override fun onChange(selfChange: Boolean) = onChange()
+        val o = object : ContentObserver(mainHandler) {
+            override fun onChange(selfChange: Boolean) {
+                pendingChangeRunnable?.let { mainHandler.removeCallbacks(it) }
+                val r = Runnable { onChange() }
+                pendingChangeRunnable = r
+                mainHandler.postDelayed(r, 180L)
+            }
         }
         observer = o
         runCatching {
@@ -66,6 +75,8 @@ class MessagesRepository(
     }
 
     fun stopObserving() {
+        pendingChangeRunnable?.let { mainHandler.removeCallbacks(it) }
+        pendingChangeRunnable = null
         observer?.let {
             runCatching { context.contentResolver.unregisterContentObserver(it) }
             observer = null
@@ -73,6 +84,7 @@ class MessagesRepository(
     }
 
     suspend fun sync() = withContext(Dispatchers.IO) {
+        if (!syncMutex.tryLock()) return@withContext
         try {
             val prefsMap = settingsStore.loadAllThreadPrefs()
             val messages = readAllMessages()
@@ -151,6 +163,8 @@ class MessagesRepository(
             _snapshot.value = _snapshot.value.copy(loading = false, error = "SMS permission is required.")
         } catch (e: Exception) {
             _snapshot.value = _snapshot.value.copy(loading = false, error = e.message ?: "Failed to load messages.")
+        } finally {
+            syncMutex.unlock()
         }
     }
 
