@@ -64,6 +64,7 @@ import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.ScreenRotation
 import androidx.compose.material.icons.rounded.SlowMotionVideo
 import androidx.compose.material.icons.rounded.Sms
+import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.Upload
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -131,6 +132,7 @@ fun SettingsScreen(
     onPersistProfilePhoto: (Uri) -> String?,
     onClearProfilePhoto: () -> Unit,
     onReplayWelcome: () -> Unit,
+    onCheckForUpdates: () -> Unit = {},
     onBack: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -617,6 +619,13 @@ fun SettingsScreen(
                             title = "Import backup (JSON)",
                             subtitle = "Restore missing SMS (skips duplicates)",
                             onClick = { importBackupLauncher.launch(arrayOf("application/json", "text/*")) },
+                        )
+                        HairlineDivider()
+                        ActionRow(
+                            icon = Icons.Rounded.SystemUpdate,
+                            title = "Check for updates",
+                            subtitle = "Current version ${BuildConfig.VERSION_NAME}",
+                            onClick = onCheckForUpdates,
                         )
                     }
                 }

@@ -8,13 +8,14 @@ Lean, solo-developer roadmap structured around Apple's product quality bars.
 - **v3.0.0** — Dual-SIM (`SubscriptionManager` + live composer switcher), durable Scheduled SMS queue + `BootReceiver`, built-in SQLite `LocalCacheDb`, auto-delete retention policy, blocked keywords filter, notification Delete action, `DefaultSmsChangedReceiver`, `PickContact` sharing, Hindi `values-hi` baseline, env-driven release signing, 20 passing unit tests.
 - **v3.1.0** — Optional Biometric/PIN App Lock (`android.hardware.biometrics.BiometricPrompt`), Accessibility **Reduce transparency** toggle (wired through `GlasmioTheme` & `safariGlassSurface`), unified `iMsgs` branding + `stringResource(...)` wiring with expanded Hindi strings, tag-triggered release CI workflow.
 - **v3.1.1 – v3.1.9** — Real tab back stack (`SectionBackStack`), hoisted navigation across Settings/Conversations, incoming & outgoing **Dual-SIM `SIM 1 / SIM 2` badges** (`sub_id`, `LocalCacheDb` v2), **long-press Send** + custom `DatePickerDialog`/`TimePickerDialog` + `+1h` reschedule, async SIM/schedule loading & noop SQLite write skip, complete `BackHandler` coverage across nested dialogs & Default SMS prompt, `48dp` switch target + TalkBack semantics, Indian bank/UPI parser hardening (mandates/declines/reversals), and `AnimatedContent` transitions + subtle haptic ticks.
+- **v3.2.0** — Native Kotlin + Compose **in-app GitHub Releases self-updater** (`codebyvianca/iMsgs`, `ETag`/`If-None-Match` caching, numeric SemVer, session-only dismiss, Settings check row, `canRequestPackageInstalls` + `ON_RESUME` auto-resume, streaming download with live progress, FileProvider auto-install + old APK cleanup, animated Sage + Cream `ModalBottomSheet` with Markdown changelog) and **AES-256-GCM encrypted backup helper** (`CryptoBackup.kt`).
 
 ## Planned
 
-### v3.2.0 — Everyday iMessage Feel
+### v3.3.0 — Everyday iMessage Feel
 - Swipe-right to reply (with haptic tick) and swipe-left to archive/delete in Inbox.
 - Jump-to-message from search results.
-- Optional passphrase-encrypted `.imsgs` backup (AES-256-GCM).
+- Wire passphrase prompt UI directly to `CryptoBackup` inside Settings.
 - Maestro E2E UI flows + unlocked dual-SIM/reboot test matrix.
 
 ### v4.0.0 — Smart On-Device Intelligence & Reach

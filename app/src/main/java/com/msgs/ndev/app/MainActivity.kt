@@ -64,12 +64,16 @@ import androidx.core.view.WindowCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import android.widget.Toast
 import com.msgs.ndev.app.data.InboxSection
 import com.msgs.ndev.app.data.MessagesRepository
 import com.msgs.ndev.app.data.Parsers
 import com.msgs.ndev.app.data.SectionBackStack
 import com.msgs.ndev.app.data.SettingsStore
 import com.msgs.ndev.app.data.ThreadItem
+import com.msgs.ndev.app.updater.UpdateController
+import com.msgs.ndev.app.updater.UpdateRepository
+import com.msgs.ndev.app.updater.UpdateSheet
 import com.msgs.ndev.app.ui.glass.glasmioSource
 import com.msgs.ndev.app.ui.glass.rememberGlasmioBackdrop
 import com.msgs.ndev.app.ui.glass.safariGlassSurface
@@ -100,6 +104,8 @@ class MainActivity : ComponentActivity() {
             val settings by settingsStore.settings.collectAsState()
             val snapshot by repository.snapshot.collectAsState()
             val scope = rememberCoroutineScope()
+            val updateController = remember { UpdateController(this, UpdateRepository(this), scope) }
+            val updateState by updateController.state.collectAsState()
 
             var activeThreadAddress by remember { mutableStateOf<String?>(null) }
             var sectionStack by remember { mutableStateOf(listOf(InboxSection.CHATS)) }
@@ -186,9 +192,11 @@ class MainActivity : ComponentActivity() {
             }
 
             LaunchedEffect(Unit) {
+                updateController.cleanupOldApks()
                 repository.hydrateFromCache()
                 repository.sync()
                 repository.pruneOldMessages(settings.retentionPolicy)
+                updateController.checkForUpdates(manual = false)
             }
 
             LaunchedEffect(pendingDeepLinkAddress.value) {
@@ -227,6 +235,7 @@ class MainActivity : ComponentActivity() {
                             if (appLocked && settingsStore.settings.value.biometricLockEnabled) {
                                 triggerUnlock()
                             }
+                            updateController.onResume()
                         }
                         Lifecycle.Event.ON_STOP -> {
                             if (settingsStore.settings.value.biometricLockEnabled) {
@@ -316,6 +325,17 @@ class MainActivity : ComponentActivity() {
                         onReplayWelcome = {
                             showSettings = false
                             settingsStore.update { it.copy(onboardingDone = false) }
+                        },
+                        onCheckForUpdates = {
+                            updateController.checkForUpdates(
+                                manual = true,
+                                onUpToDate = {
+                                    Toast.makeText(this@MainActivity, "You're on the latest version (${BuildConfig.VERSION_NAME})", Toast.LENGTH_SHORT).show()
+                                },
+                                onFailure = { msg ->
+                                    Toast.makeText(this@MainActivity, msg, Toast.LENGTH_SHORT).show()
+                                },
+                            )
                         },
                         onBack = { showSettings = false },
                     )
@@ -511,6 +531,16 @@ class MainActivity : ComponentActivity() {
                             }
                         }
                     }
+                }
+                if (!appLocked) {
+                    UpdateSheet(
+                        state = updateState,
+                        onUpdate = { release -> updateController.startUpdate(release) },
+                        onOpenPermissionSettings = {
+                            runCatching { startActivity(updateController.unknownSourcesSettingsIntent()) }
+                        },
+                        onDismiss = { updateController.dismissForSession() },
+                    )
                 }
             }
         }
