@@ -71,7 +71,14 @@ object Parsers {
         val rounded = kotlin.math.round(amount * 100.0) / 100.0
         val whole = rounded.toLong()
         val frac = kotlin.math.round((rounded - whole) * 100.0).toInt()
-        val formattedWhole = String.format(java.util.Locale("en", "IN"), "%,d", whole)
+        val digits = whole.toString()
+        val formattedWhole = if (digits.length <= 3) {
+            digits
+        } else {
+            val tail = digits.takeLast(3)
+            val head = digits.dropLast(3).reversed().chunked(2).joinToString(",").reversed()
+            "$head,$tail"
+        }
         return if (frac == 0) "₹$formattedWhole" else "₹$formattedWhole.${frac.toString().padStart(2, '0')}"
     }
 

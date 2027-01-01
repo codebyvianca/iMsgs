@@ -58,4 +58,40 @@ class ParsersTest {
         assertEquals("9812345678", Parsers.normalizeAddress("+91 98123-45678"))
         assertEquals("VM-HDFC-S", Parsers.normalizeAddress("vm-hdfc-s"))
     }
+
+    @Test
+    fun transactionRejectsPromotionalSendersAndOtpSent() {
+        assertNull(Parsers.extractTransaction("1", "Flat Rs. 500 credited to your wallet!", "SHOP", "AD-SHOP-P", 0L))
+        assertNull(Parsers.extractTransaction("2", "OTP sent for Rs. 999 transaction", "BANK", "VM-BANK-S", 0L))
+    }
+
+    @Test
+    fun transactionIgnoresBalanceAndPicksAmountClosestToVerb() {
+        val txn = Parsers.extractTransaction(
+            "3",
+            "Avl Bal: Rs. 50,000.00. Rs. 450.50 debited from A/c XX4321",
+            "HDFC",
+            "VM-HDFC-S",
+            0L,
+        )
+        assertNotNull(txn)
+        assertFalse(txn!!.isCredit)
+        assertEquals("450.50", txn.amount)
+    }
+
+    @Test
+    fun amountParsingAndInrFormattingWork() {
+        assertEquals(125000.5, Parsers.parseAmountValue("1,25,000.50"), 0.001)
+        assertEquals("₹450", Parsers.formatInr(450.0))
+        assertEquals("₹1,25,000.50", Parsers.formatInr(125000.5))
+    }
+
+    @Test
+    fun activeConversationManagerMatchesNormalizedAddress() {
+        ActiveConversationManager.setActive("+91 98123-45678")
+        assertTrue(ActiveConversationManager.isActive("9812345678"))
+        assertFalse(ActiveConversationManager.isActive("9812300000"))
+        ActiveConversationManager.setActive(null)
+        assertFalse(ActiveConversationManager.isActive("9812345678"))
+    }
 }
