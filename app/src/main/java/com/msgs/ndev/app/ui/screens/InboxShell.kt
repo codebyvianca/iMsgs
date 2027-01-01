@@ -495,11 +495,13 @@ fun InboxShell(
                                                         }
                                                         val icon = if (value == SwipeToDismissBoxValue.EndToStart) Icons.Rounded.DeleteOutline else Icons.Rounded.Archive
                                                         val tint = if (value == SwipeToDismissBoxValue.EndToStart) colors.destructive else colors.accent
-                                                        Box(
-                                                            modifier = Modifier.fillMaxSize().background(bg).padding(horizontal = 20.dp),
-                                                            contentAlignment = if (value == SwipeToDismissBoxValue.EndToStart) Alignment.CenterEnd else Alignment.CenterStart,
-                                                        ) {
-                                                            Icon(icon, contentDescription = if (value == SwipeToDismissBoxValue.EndToStart) "Delete" else "Archive", tint = tint, modifier = Modifier.size(22.dp))
+                                                        if (value != SwipeToDismissBoxValue.Settled) {
+                                                            Box(
+                                                                modifier = Modifier.fillMaxSize().background(bg).padding(horizontal = 20.dp),
+                                                                contentAlignment = if (value == SwipeToDismissBoxValue.EndToStart) Alignment.CenterEnd else Alignment.CenterStart,
+                                                            ) {
+                                                                Icon(icon, contentDescription = if (value == SwipeToDismissBoxValue.EndToStart) "Delete" else "Archive", tint = tint, modifier = Modifier.size(22.dp))
+                                                            }
                                                         }
                                                     },
                                                 ) {
