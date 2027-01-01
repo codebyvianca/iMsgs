@@ -50,9 +50,11 @@ import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.NotificationsOff
 import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material.icons.rounded.PersonAddAlt1
 import androidx.compose.material.icons.rounded.Report
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.SimCard
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
@@ -76,7 +78,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.msgs.ndev.app.ScheduledMessageReceiver
+import com.msgs.ndev.app.SimManager
 import com.msgs.ndev.app.data.MessageItem
+import com.msgs.ndev.app.data.ScheduledMessageStore
+import com.msgs.ndev.app.data.ScheduledSms
 import com.msgs.ndev.app.data.MessagesRepository
 import com.msgs.ndev.app.data.Parsers
 import com.msgs.ndev.app.data.ThreadItem
@@ -118,12 +123,21 @@ fun ConversationScreen(
     messages: List<MessageItem>,
     repository: MessagesRepository,
     deliveryReports: Boolean,
+    preferredSimId: Int? = null,
+    onSelectSim: (Int) -> Unit = {},
     onBack: () -> Unit,
 ) {
     val context = LocalContext.current
     val colors = MessagesTheme.colors
     val scope = rememberCoroutineScope()
     val backdrop = rememberGlasmioBackdrop()
+    val activeSims = remember(context) { SimManager.activeSims(context) }
+    var selectedSimId by remember(preferredSimId, activeSims) {
+        mutableStateOf(SimManager.resolveSubscriptionId(preferredSimId, activeSims))
+    }
+    var scheduledItems by remember(thread.normalizedAddress) {
+        mutableStateOf(ScheduledMessageStore(context).forAddress(thread.address))
+    }
     var draft by remember(thread.normalizedAddress) { mutableStateOf(thread.prefs.draft) }
     var attachments by remember { mutableStateOf<List<Uri>>(emptyList()) }
     var showMenu by remember { mutableStateOf(false) }
@@ -140,10 +154,37 @@ fun ConversationScreen(
         scope.launch {
             runCatching {
                 if (media.isNotEmpty()) repository.sendMms(thread.address, text.ifBlank { null }, media)
-                else repository.sendSms(thread.address, text, deliveryReports)
+                else repository.sendSms(thread.address, text, deliveryReports, selectedSimId)
                 repository.sync()
             }.onFailure {
                 Toast.makeText(context, "Couldn't send message", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    val contactPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickContact()) { uri ->
+        if (uri != null) {
+            runCatching {
+                context.contentResolver.query(uri, null, null, null, null)?.use { c ->
+                    if (c.moveToFirst()) {
+                        val name = c.getString(c.getColumnIndexOrThrow(android.provider.ContactsContract.Contacts.DISPLAY_NAME))
+                        val id = c.getString(c.getColumnIndexOrThrow(android.provider.ContactsContract.Contacts._ID))
+                        val hasPhone = c.getInt(c.getColumnIndexOrThrow(android.provider.ContactsContract.Contacts.HAS_PHONE_NUMBER)) > 0
+                        val number = if (hasPhone) {
+                            context.contentResolver.query(
+                                android.provider.ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+                                arrayOf(android.provider.ContactsContract.CommonDataKinds.Phone.NUMBER),
+                                "${android.provider.ContactsContract.CommonDataKinds.Phone.CONTACT_ID} = ?",
+                                arrayOf(id),
+                                null,
+                            )?.use { pc -> if (pc.moveToFirst()) pc.getString(0) else null }
+                        } else null
+                        if (!name.isNullOrBlank()) {
+                            val snippet = if (!number.isNullOrBlank()) "$name ($number)" else name
+                            draft = if (draft.isBlank()) snippet else "$draft $snippet"
+                        }
+                    }
+                }
             }
         }
     }
@@ -310,6 +351,11 @@ fun ConversationScreen(
                             },
                         ),
                         MenuAction(
+                            label = "Share contact",
+                            icon = Icons.Rounded.PersonAddAlt1,
+                            onClick = { contactPicker.launch(null) },
+                        ),
+                        MenuAction(
                             label = "Schedule draft",
                             icon = Icons.Rounded.Schedule,
                             onClick = {
@@ -359,6 +405,77 @@ fun ConversationScreen(
                         .padding(start = 12.dp, bottom = 6.dp)
                         .clickable { attachments = emptyList() },
                 )
+            }
+            if (scheduledItems.isNotEmpty()) {
+                val first = scheduledItems.first()
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 6.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(colors.cardBackground)
+                        .border(0.5.dp, colors.separator, RoundedCornerShape(14.dp))
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Icon(Icons.Rounded.Schedule, contentDescription = null, tint = colors.accent, modifier = Modifier.size(16.dp))
+                    Text(
+                        text = if (scheduledItems.size == 1) "Scheduled: ${first.body}" else "${scheduledItems.size} scheduled messages",
+                        color = colors.label,
+                        style = MessagesType.caption,
+                        modifier = Modifier.weight(1f),
+                        maxLines = 1,
+                    )
+                    Text(
+                        text = "Cancel",
+                        color = colors.destructive,
+                        style = MessagesType.caption,
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .clickable {
+                                ScheduledMessageReceiver.cancel(context, first.id)
+                                scheduledItems = ScheduledMessageStore(context).forAddress(thread.address)
+                            }
+                            .padding(horizontal = 8.dp, vertical = 2.dp),
+                    )
+                }
+            }
+            if (activeSims.size >= 2) {
+                Row(
+                    modifier = Modifier.padding(bottom = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    activeSims.forEach { sim ->
+                        val active = sim.subscriptionId == selectedSimId
+                        Row(
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .background(if (active) colors.accentContainer else colors.cardBackground)
+                                .border(0.5.dp, if (active) colors.accent else colors.separator, CircleShape)
+                                .clickable {
+                                    selectedSimId = sim.subscriptionId
+                                    onSelectSim(sim.subscriptionId)
+                                }
+                                .padding(horizontal = 10.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Icon(
+                                Icons.Rounded.SimCard,
+                                contentDescription = null,
+                                tint = if (active) colors.accent else colors.secondaryLabel,
+                                modifier = Modifier.size(12.dp),
+                            )
+                            Text(
+                                text = sim.label,
+                                color = if (active) colors.label else colors.secondaryLabel,
+                                style = MessagesType.caption,
+                            )
+                        }
+                    }
+                }
             }
             val queuedText = pendingSendText
             if (queuedText != null || pendingSendMedia.isNotEmpty()) {
@@ -535,7 +652,14 @@ fun ConversationScreen(
                                 .clip(RoundedCornerShape(12.dp))
                                 .background(colors.tertiaryBackground)
                                 .clickable {
-                                    ScheduledMessageReceiver.schedule(context, thread.address, textToSchedule, triggerMs)
+                                    ScheduledMessageReceiver.schedule(
+                                        context,
+                                        thread.address,
+                                        textToSchedule,
+                                        triggerMs,
+                                        selectedSimId,
+                                    )
+                                    scheduledItems = ScheduledMessageStore(context).forAddress(thread.address)
                                     draft = ""
                                     repository.saveDraft(thread.address, "")
                                     showScheduleDialog = false

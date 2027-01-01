@@ -9,6 +9,8 @@
     <uses-permission android:name="android.permission.READ_CONTACTS" />
     <uses-permission android:name="android.permission.WRITE_CONTACTS" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.READ_PHONE_STATE" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.WRITE_SMS" />
     <uses-permission android:name="android.permission.VIBRATE" />
 
@@ -146,7 +148,21 @@
         <receiver android:name=".CopyOtpReceiver" android:exported="false" />
         <receiver android:name=".QuickReplyReceiver" android:exported="false" />
         <receiver android:name=".MarkReadReceiver" android:exported="false" />
+        <receiver android:name=".DeleteMessageReceiver" android:exported="false" />
         <receiver android:name=".ScheduledMessageReceiver" android:exported="false" />
+
+        <receiver android:name=".BootReceiver" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+
+        <receiver android:name=".DefaultSmsChangedReceiver" android:exported="true">
+            <intent-filter>
+                <action android:name="android.provider.action.DEFAULT_SMS_PACKAGE_CHANGED" />
+            </intent-filter>
+        </receiver>
 
         <receiver android:name=".SmsStatusReceiver" android:exported="false">
             <intent-filter>

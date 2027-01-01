@@ -91,7 +91,7 @@ object Parsers {
         val creditStart = creditMatch?.range?.first
         val debitStart = debitMatch?.range?.first
         val isCredit = creditStart != null && (debitStart == null || creditStart < debitStart)
-        val anchorPos = if (isCredit) creditStart!! else debitStart!!
+        val anchorPos = creditStart ?: debitStart ?: return null
 
         val candidates = amountPattern.findAll(body).filter { match ->
             val before = body.substring((match.range.first - 28).coerceAtLeast(0), match.range.first)
@@ -120,6 +120,15 @@ object Parsers {
         if (urls.isEmpty()) return false
         if (urls.any { suspiciousUrl.containsMatchIn(it) }) return true
         return phoneSender.matches(sender.replace(Regex("""[\s\-()]"""), "")) && scamLure.containsMatchIn(body)
+    }
+
+    fun matchesBlockedKeyword(body: String, keywords: List<String>): Boolean {
+        if (keywords.isEmpty()) return false
+        val lower = body.lowercase()
+        return keywords.any { kw ->
+            val trimmed = kw.trim().lowercase()
+            trimmed.isNotEmpty() && lower.contains(trimmed)
+        }
     }
 
     fun cleanSender(sender: String): String {

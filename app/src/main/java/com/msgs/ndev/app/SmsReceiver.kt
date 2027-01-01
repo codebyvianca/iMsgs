@@ -128,6 +128,8 @@ class SmsReceiver : BroadcastReceiver() {
     fun showNotification(context: Context, sender: String, body: String) {
         // Muted or reported as spam: the message is stored, but stays quiet.
         if (SilencedThreads.isSilenced(context, sender) || ActiveConversationManager.isActive(sender)) return
+        val blockedKeywords = com.msgs.ndev.app.data.SettingsStore(context).getBlockedKeywords()
+        if (com.msgs.ndev.app.data.Parsers.matchesBlockedKeyword(body, blockedKeywords)) return
         val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
 
         // Create notification channel
@@ -193,6 +195,17 @@ class SmsReceiver : BroadcastReceiver() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
 
+        val deleteIntent = Intent(context, DeleteMessageReceiver::class.java).apply {
+            putExtra(EXTRA_SENDER, sender)
+            putExtra(EXTRA_THREAD_ID, notificationId)
+        }
+        val deletePendingIntent = PendingIntent.getBroadcast(
+            context,
+            notificationId + 4,
+            deleteIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+
         val builder = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.sym_action_chat)
             .setContentTitle(title)
@@ -203,6 +216,7 @@ class SmsReceiver : BroadcastReceiver() {
             .setContentIntent(openPendingIntent)
             .addAction(replyAction)
             .addAction(0, "Mark read", markReadPendingIntent)
+            .addAction(0, "Delete", deletePendingIntent)
             .setGroup(GROUP_KEY_SMS) // ← all SMS share ONE group so they collapse together
 
         // ── OTP Copy action ───────────────────────────────────────────────────

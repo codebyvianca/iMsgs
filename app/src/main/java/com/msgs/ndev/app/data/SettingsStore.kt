@@ -36,6 +36,12 @@ class SettingsStore(private val context: Context) {
             reduceMotion = prefs.getBoolean("reduce_motion", false),
             profileName = prefs.getString("profile_name", "") ?: "",
             profilePhotoUri = prefs.getString("profile_photo_uri", null),
+            preferredSimId = prefs.getInt("preferred_sim_id", -1).takeIf { it >= 0 },
+            retentionPolicy = RetentionPolicy.entries.firstOrNull { it.name == prefs.getString("retention_policy", null) }
+                ?: RetentionPolicy.FOREVER,
+            blockedKeywords = prefs.getString("blocked_keywords", null)
+                ?.let { raw -> runCatching { json.decodeFromString<List<String>>(raw) }.getOrNull() }
+                .orEmpty(),
         )
     }
 
@@ -55,6 +61,9 @@ class SettingsStore(private val context: Context) {
             .putBoolean("reduce_motion", next.reduceMotion)
             .putString("profile_name", next.profileName)
             .putString("profile_photo_uri", next.profilePhotoUri)
+            .putInt("preferred_sim_id", next.preferredSimId ?: -1)
+            .putString("retention_policy", next.retentionPolicy.name)
+            .putString("blocked_keywords", json.encodeToString(next.blockedKeywords))
             .apply()
         if (prev.appIcon != next.appIcon) {
             applyLauncherIcon(next.appIcon)
@@ -127,4 +136,6 @@ class SettingsStore(private val context: Context) {
         val next = transform(current)
         threadPrefsStore.edit().putString(normalizedAddress, json.encodeToString(next)).apply()
     }
+
+    fun getBlockedKeywords(): List<String> = _settings.value.blockedKeywords
 }

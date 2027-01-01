@@ -53,10 +53,12 @@ import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.DoneAll
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.FilterAlt
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.material.icons.rounded.RestartAlt
+import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.ScreenRotation
 import androidx.compose.material.icons.rounded.SlowMotionVideo
 import androidx.compose.material.icons.rounded.Sms
@@ -94,10 +96,13 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.msgs.ndev.app.BuildConfig
 import com.msgs.ndev.app.data.AppIconChoice
+import com.msgs.ndev.app.ScheduledMessageReceiver
 import com.msgs.ndev.app.data.AppSettings
 import com.msgs.ndev.app.data.BarLayout
 import com.msgs.ndev.app.data.LandscapeLayout
 import com.msgs.ndev.app.data.MessagesRepository
+import com.msgs.ndev.app.data.RetentionPolicy
+import com.msgs.ndev.app.data.ScheduledMessageStore
 import com.msgs.ndev.app.data.ThemeModePref
 import com.msgs.ndev.app.ui.glass.AvatarView
 import com.msgs.ndev.app.ui.glass.GlassIconButton
@@ -132,6 +137,10 @@ fun SettingsScreen(
     var isDefault by remember { mutableStateOf(repository.isDefaultSmsApp()) }
     var canBlock by remember { mutableStateOf(false) }
     var showBlocked by remember { mutableStateOf(false) }
+    var showKeywords by remember { mutableStateOf(false) }
+    var newKeywordInput by remember { mutableStateOf("") }
+    var showScheduled by remember { mutableStateOf(false) }
+    var scheduledList by remember { mutableStateOf(ScheduledMessageStore(context).loadAll()) }
     var blockedNumbers by remember { mutableStateOf<List<String>>(emptyList()) }
     var newBlockInput by remember { mutableStateOf("") }
     var showEditName by remember { mutableStateOf(false) }
@@ -492,6 +501,25 @@ fun SettingsScreen(
                         )
                         HairlineDivider()
                         ActionRow(
+                            icon = Icons.Rounded.FilterAlt,
+                            title = "Blocked keywords",
+                            subtitle = if (settings.blockedKeywords.isEmpty()) "Silence spam words on-device"
+                            else "${settings.blockedKeywords.size} active filters",
+                            onClick = { showKeywords = true },
+                        )
+                        HairlineDivider()
+                        ActionRow(
+                            icon = Icons.Rounded.Schedule,
+                            title = "Scheduled messages",
+                            subtitle = if (scheduledList.isEmpty()) "None queued"
+                            else "${scheduledList.size} pending",
+                            onClick = {
+                                scheduledList = ScheduledMessageStore(context).loadAll()
+                                showScheduled = true
+                            },
+                        )
+                        HairlineDivider()
+                        ActionRow(
                             icon = Icons.Rounded.Notifications,
                             title = "Notifications",
                             subtitle = "Sounds, quick reply & OTP action",
@@ -518,6 +546,33 @@ fun SettingsScreen(
 
                 item {
                     SettingsGroup("DATA & BACKUP") {
+                        SegmentRow(
+                            icon = Icons.Rounded.DeleteOutline,
+                            title = "Auto-delete old messages",
+                            subtitle = settings.retentionPolicy.label,
+                            options = RetentionPolicy.entries,
+                            selected = settings.retentionPolicy,
+                            label = {
+                                when (it) {
+                                    RetentionPolicy.FOREVER -> "Off"
+                                    RetentionPolicy.DAYS_30 -> "30d"
+                                    RetentionPolicy.DAYS_90 -> "90d"
+                                    RetentionPolicy.YEAR_1 -> "1y"
+                                }
+                            },
+                            onSelect = { policy ->
+                                onUpdate { it.copy(retentionPolicy = policy) }
+                                if (policy != RetentionPolicy.FOREVER) {
+                                    scope.launch {
+                                        val removed = repository.pruneOldMessages(policy)
+                                        if (removed > 0) {
+                                            Toast.makeText(context, "Pruned $removed old messages", Toast.LENGTH_SHORT).show()
+                                        }
+                                    }
+                                }
+                            },
+                        )
+                        HairlineDivider()
                         ActionRow(
                             icon = Icons.Rounded.Upload,
                             title = "Export backup (JSON)",
@@ -556,6 +611,125 @@ fun SettingsScreen(
         ) {
             GlassIconButton(Icons.AutoMirrored.Rounded.ArrowBack, "Back", backdrop, onClick = onBack)
             Text("Settings", color = colors.label, style = MessagesType.title1)
+        }
+
+        if (showKeywords) {
+            AlertDialog(
+                onDismissRequest = { showKeywords = false },
+                containerColor = colors.cardBackground,
+                titleContentColor = colors.label,
+                textContentColor = colors.secondaryLabel,
+                title = { Text("Blocked keywords", style = MessagesType.headline) },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text(
+                            "Incoming SMS containing these words stay silent.",
+                            style = MessagesType.footnote,
+                            color = colors.secondaryLabel,
+                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(colors.tertiaryBackground)
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                            ) {
+                                if (newKeywordInput.isEmpty()) {
+                                    Text("e.g. casino, rummy", color = colors.tertiaryLabel, style = MessagesType.callout)
+                                }
+                                BasicTextField(
+                                    value = newKeywordInput,
+                                    onValueChange = { newKeywordInput = it },
+                                    singleLine = true,
+                                    textStyle = MessagesType.callout.copy(color = colors.label),
+                                    cursorBrush = SolidColor(colors.accent),
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                            }
+                            TextButton(onClick = {
+                                val kw = newKeywordInput.trim()
+                                if (kw.isNotEmpty()) {
+                                    onUpdate { s ->
+                                        if (s.blockedKeywords.any { it.equals(kw, ignoreCase = true) }) s
+                                        else s.copy(blockedKeywords = s.blockedKeywords + kw)
+                                    }
+                                    newKeywordInput = ""
+                                }
+                            }) {
+                                Text("Add", color = colors.accent)
+                            }
+                        }
+                        if (settings.blockedKeywords.isEmpty()) {
+                            Text("No keywords added yet.", style = MessagesType.footnote, color = colors.tertiaryLabel)
+                        } else {
+                            settings.blockedKeywords.forEach { kw ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(kw, color = colors.label, style = MessagesType.callout)
+                                    TextButton(onClick = {
+                                        onUpdate { s -> s.copy(blockedKeywords = s.blockedKeywords.filterNot { it == kw }) }
+                                    }) {
+                                        Text("Remove", color = colors.destructive)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = { showKeywords = false }) { Text("Done", color = colors.accent) }
+                },
+            )
+        }
+
+        if (showScheduled) {
+            AlertDialog(
+                onDismissRequest = { showScheduled = false },
+                containerColor = colors.cardBackground,
+                titleContentColor = colors.label,
+                textContentColor = colors.secondaryLabel,
+                title = { Text("Scheduled messages", style = MessagesType.headline) },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (scheduledList.isEmpty()) {
+                            Text("No scheduled messages.", style = MessagesType.footnote, color = colors.secondaryLabel)
+                        } else {
+                            scheduledList.forEach { item ->
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(colors.tertiaryBackground)
+                                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(item.address, color = colors.label, style = MessagesType.caption)
+                                        Text(item.body, color = colors.secondaryLabel, style = MessagesType.footnote, maxLines = 1)
+                                    }
+                                    TextButton(onClick = {
+                                        ScheduledMessageReceiver.cancel(context, item.id)
+                                        scheduledList = ScheduledMessageStore(context).loadAll()
+                                    }) {
+                                        Text("Cancel", color = colors.destructive)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = { showScheduled = false }) { Text("Done", color = colors.accent) }
+                },
+            )
         }
 
         if (showEditName) {

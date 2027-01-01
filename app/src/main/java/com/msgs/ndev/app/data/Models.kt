@@ -28,6 +28,13 @@ enum class AppIconChoice(val label: String, val aliasName: String) {
     MINT("Mint", ".IconMint"),
 }
 
+enum class RetentionPolicy(val label: String, val days: Int?) {
+    FOREVER("Keep forever", null),
+    DAYS_30("30 days", 30),
+    DAYS_90("90 days", 90),
+    YEAR_1("1 year", 365),
+}
+
 enum class InboxSection(val label: String) {
     CHATS("Chats"),
     UNREAD("Unread"),
@@ -115,4 +122,7 @@ data class AppSettings(
     val reduceMotion: Boolean = false,
     val profileName: String = "",
     val profilePhotoUri: String? = null,
+    val preferredSimId: Int? = null,
+    val retentionPolicy: RetentionPolicy = RetentionPolicy.FOREVER,
+    val blockedKeywords: List<String> = emptyList(),
 )

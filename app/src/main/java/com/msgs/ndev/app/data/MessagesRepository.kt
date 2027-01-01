@@ -21,6 +21,7 @@ import com.msgs.ndev.app.BlockedNumbers
 import com.msgs.ndev.app.DefaultSmsApp
 import com.msgs.ndev.app.MmsSender
 import com.msgs.ndev.app.SilencedThreads
+import com.msgs.ndev.app.SimManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -52,6 +53,7 @@ class MessagesRepository(
     val snapshot: StateFlow<InboxSnapshot> = _snapshot.asStateFlow()
 
     private val bitmapCache = object : LruCache<String, Bitmap>(64) {}
+    private val cacheDb = LocalCacheDb(context)
     private val syncMutex = Mutex()
     private val mainHandler = Handler(Looper.getMainLooper())
     private var pendingChangeRunnable: Runnable? = null
@@ -83,12 +85,49 @@ class MessagesRepository(
         }
     }
 
+    suspend fun hydrateFromCache() = withContext(Dispatchers.IO) {
+        if (!_snapshot.value.loading) return@withContext
+        val cached = cacheDb.loadMessages()
+        if (cached.isEmpty()) return@withContext
+        val prefsMap = settingsStore.loadAllThreadPrefs()
+        val contactMap = cacheDb.loadContactCache()
+        val grouped = cached.groupBy { Parsers.normalizeAddress(it.address) }
+        val threads = grouped.map { (norm, list) ->
+            val sorted = list.sortedByDescending { it.timestampMs }
+            val latest = sorted.first()
+            val lookup = contactMap[norm]
+            val prefs = prefsMap[norm] ?: ThreadPrefs()
+            ThreadItem(
+                address = latest.address,
+                normalizedAddress = norm,
+                nativeThreadId = latest.threadId,
+                senderName = lookup?.first?.takeIf { it.isNotBlank() } ?: latest.address,
+                photoUri = lookup?.second,
+                lastMessage = latest.body,
+                lastHasMedia = false,
+                timestampMs = latest.timestampMs,
+                unreadCount = sorted.count { !it.isMe && !isEffectivelyRead(it, prefs) },
+                isKnownContact = lookup?.first != null,
+                prefs = prefs,
+            )
+        }.sortedWith(compareByDescending<ThreadItem> { it.prefs.pinned }.thenByDescending { it.timestampMs })
+        _snapshot.value = _snapshot.value.copy(
+            loading = false,
+            threads = threads.filter { !it.prefs.archived && !it.prefs.spam },
+            archived = threads.filter { it.prefs.archived && !it.prefs.spam },
+            spam = threads.filter { it.prefs.spam },
+            messagesByAddress = grouped.mapValues { (_, l) -> l.sortedByDescending { it.timestampMs } },
+        )
+    }
+
     suspend fun sync() = withContext(Dispatchers.IO) {
         if (!syncMutex.tryLock()) return@withContext
         try {
             val prefsMap = settingsStore.loadAllThreadPrefs()
             val messages = readAllMessages()
-            val contactMap = mutableMapOf<String, Pair<String?, String?>>() // normalized -> (name, photoUri)
+            val cachedContacts = cacheDb.loadContactCache()
+            val contactMap = cachedContacts.toMutableMap()
+            val newlyResolved = mutableMapOf<String, Pair<String?, String?>>()
             val grouped = messages.groupBy { Parsers.normalizeAddress(it.address) }
             val nowMs = System.currentTimeMillis()
             val canBlock = BlockedNumbers.canBlock(context)
@@ -103,7 +142,11 @@ class MessagesRepository(
                 }
                 val sorted = list.sortedByDescending { it.timestampMs }
                 val latest = sorted.first()
-                val lookup = contactMap.getOrPut(norm) { lookupContact(latest.address) }
+                val lookup = contactMap.getOrPut(norm) {
+                    val resolved = lookupContact(latest.address)
+                    newlyResolved[norm] = resolved
+                    resolved
+                }
                 val displayName = lookup.first?.takeIf { it.isNotBlank() } ?: latest.address
                 val prefs = prefsMap[norm] ?: ThreadPrefs()
                 val unread = sorted.count { msg ->
@@ -148,6 +191,9 @@ class MessagesRepository(
                 context,
                 allThreads.filter { it.prefs.muted || it.prefs.spam }.map { it.address },
             )
+
+            cacheDb.replaceMessages(messages)
+            cacheDb.upsertContacts(newlyResolved)
 
             _snapshot.value = InboxSnapshot(
                 loading = false,
@@ -269,12 +315,13 @@ class MessagesRepository(
         bmp
     }
 
-    suspend fun sendSms(address: String, body: String, deliveryReports: Boolean) = withContext(Dispatchers.IO) {
-        val manager = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            context.getSystemService(SmsManager::class.java)
-        } else {
-            @Suppress("DEPRECATION") SmsManager.getDefault()
-        }
+    suspend fun sendSms(
+        address: String,
+        body: String,
+        deliveryReports: Boolean,
+        subscriptionId: Int? = null,
+    ) = withContext(Dispatchers.IO) {
+        val manager = SimManager.smsManagerFor(context, subscriptionId) ?: return@withContext
         val parts = manager.divideMessage(body)
         val sentIntents = ArrayList<PendingIntent>()
         val deliveredIntents = if (deliveryReports) ArrayList<PendingIntent>() else null
@@ -449,6 +496,29 @@ class MessagesRepository(
         }
         if (imported > 0) sync()
         imported to skipped
+    }
+
+    suspend fun pruneOldMessages(policy: RetentionPolicy): Int = withContext(Dispatchers.IO) {
+        val days = policy.days ?: return@withContext 0
+        if (!DefaultSmsApp.isDefault(context)) return@withContext 0
+        val cutoffMs = System.currentTimeMillis() - days * 86_400_000L
+        val prefsMap = settingsStore.loadAllThreadPrefs()
+        val pinnedThreadIds = _snapshot.value.threads
+            .filter { prefsMap[it.normalizedAddress]?.pinned == true && it.nativeThreadId.isNotBlank() }
+            .map { it.nativeThreadId }
+            .toSet()
+        val deleted = runCatching {
+            val where = if (pinnedThreadIds.isEmpty()) {
+                "${Telephony.Sms.DATE} < ?"
+            } else {
+                val placeholders = pinnedThreadIds.joinToString(",") { "?" }
+                "${Telephony.Sms.DATE} < ? AND ${Telephony.Sms.THREAD_ID} NOT IN ($placeholders)"
+            }
+            val args = arrayOf(cutoffMs.toString()) + pinnedThreadIds.toTypedArray()
+            context.contentResolver.delete(Telephony.Sms.CONTENT_URI, where, args)
+        }.getOrDefault(0)
+        if (deleted > 0) sync()
+        deleted
     }
 
     fun isDefaultSmsApp(): Boolean = DefaultSmsApp.isDefault(context)

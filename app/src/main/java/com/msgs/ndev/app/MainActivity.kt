@@ -150,6 +150,7 @@ class MainActivity : ComponentActivity() {
                     add(Manifest.permission.RECEIVE_SMS)
                     add(Manifest.permission.SEND_SMS)
                     add(Manifest.permission.READ_CONTACTS)
+                    add(Manifest.permission.READ_PHONE_STATE)
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                         add(Manifest.permission.POST_NOTIFICATIONS)
                     }
@@ -160,7 +161,9 @@ class MainActivity : ComponentActivity() {
             }
 
             LaunchedEffect(Unit) {
+                repository.hydrateFromCache()
                 repository.sync()
+                repository.pruneOldMessages(settings.retentionPolicy)
             }
 
             LaunchedEffect(pendingDeepLinkAddress.value) {
@@ -267,6 +270,8 @@ class MainActivity : ComponentActivity() {
                         messages = snapshot.messagesByAddress[activeThread.normalizedAddress].orEmpty(),
                         repository = repository,
                         deliveryReports = settings.deliveryReports,
+                        preferredSimId = settings.preferredSimId,
+                        onSelectSim = { subId -> settingsStore.update { it.copy(preferredSimId = subId) } },
                         onBack = { activeThreadAddress = null },
                     )
 

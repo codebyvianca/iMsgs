@@ -37,10 +37,12 @@ Captured on Android 17 (CPH2745). Names, phone numbers, sender IDs, and message 
 - Portrait (`Compact`, `Bottom`, `Top`) and landscape (`Compact`, `Bottom`, `Top`, `Vertical tabs`) layouts, optional landscape sidebar, and **Reduce motion**.
 
 **Messaging**
-- Default SMS app flow with a Glasmio prompt until granted, a persistent banner when dismissed for the session, and live `ON_RESUME` refresh.
+- Default SMS app flow with a Glasmio prompt until granted, a persistent banner when dismissed for the session, and live `ON_RESUME` + `DefaultSmsChangedReceiver` refresh.
+- **Dual-SIM support** — Live `SIM 1 / SIM 2` switcher in the conversation composer via `SubscriptionManager` (`createForSubscriptionId`), persisted across sessions.
 - **3-second Undo Send** above the composer. Restores text and attachments on Undo; preserves unsent text as a draft if you leave the thread.
-- MMS photos (up to 3 via Android's system photo picker — no storage permission).
-- Per-thread drafts, optional delivery reports, **tap-to-retry failed messages**, **scheduled SMS** (15m / 1h / tomorrow 9 AM via `AlarmManager`), search across names/numbers/bodies, copy number, and share message.
+- **Durable Scheduled SMS** — Persisted queue (`ScheduledMessageStore`) with `BootReceiver` reboot recovery, in-thread pending strip, and full manage/cancel UI in Settings.
+- **MMS photos & contact sharing** — Attach up to 3 images via Android's system photo picker (no storage permission) and share contacts via `PickContact`.
+- Per-thread drafts, optional delivery reports, **tap-to-retry failed messages**, search across names/numbers/bodies, copy number, and share message.
 
 **On-Device Intelligence**
 - **Money** — Day / Week / Month totals (Received, Spent, Net) with Indian lakh/crore INR grouping. Parser ignores promotional senders (`-P`), offer prefixes, `"OTP sent"`, and `Avl Bal:` lines.
@@ -49,16 +51,19 @@ Captured on Android 17 (CPH2745). Names, phone numbers, sender IDs, and message 
 - **Thread actions** — Pin, Archive, Mute, Mark read/unread, Report spam, and Delete.
 
 **Notifications & Safety**
-- Inline Quick Reply, one-tap Copy OTP, and async Mark Read (`goAsync()`).
+- Inline Quick Reply, one-tap Copy OTP, async Mark Read (`goAsync()`), and async **Delete** notification action.
 - Active-conversation suppression so open threads never trigger redundant notifications.
-- Quiet handling for muted, spam, and promotional (`-P`) senders.
+- Quiet handling for muted, spam, promotional (`-P`) senders, and user-defined **blocked keywords**.
+- **Auto-delete old messages** retention policy (`Off` / `30d` / `90d` / `1y`, pinned threads exempted).
 - System block list integration and phishing/scam link warnings for unknown senders.
 
-**Performance**
+**Performance & Localization**
+- **SQLite local cache (`LocalCacheDb`)** for instant cold-start hydration and 24h contact-lookup caching.
 - `180ms` debounced `ContentObserver` with `Mutex`-guarded sync.
 - Dynamic `onSizeChanged` composer clearance so new messages never sit behind multi-line drafts or Undo Send.
 - Memoized Money totals hoisted above `LazyColumn`.
 - `BubbleUtils` 5-minute grouping helper and **Settings → Export / Import JSON backup** (`BackupHelper`).
+- Core UI strings externalized with **English + Hindi (`values-hi`)** localization.
 
 ---
 
@@ -88,8 +93,15 @@ cd iMsgs
 # Unit tests + debug APK
 ./gradlew :app:testDebugUnitTest :app:assembleDebug
 
+# Release APK (optional env-driven signing; falls back to debug key when unset)
+IMSG_KEYSTORE_PATH=/path/to/release.jks \
+IMSG_KEYSTORE_PASSWORD=*** \
+IMSG_KEY_ALIAS=release \
+IMSG_KEY_PASSWORD=*** \
+./gradlew :app:assembleRelease
+
 # Install on a connected device
-adb install -r app/build/outputs/apk/debug/app-debug.apk
+adb install -r app/build/outputs/apk/release/app-release.apk
 ```
 
 Stack: Kotlin 2.4 · Jetpack Compose (BOM `2026.09.00`) · Glasmio `0.1.7` (`glasmio-icons` excluded) · `kotlinx.serialization` · Gradle 9.8.2 · AGP 9.4.1 · `minSdk 31` (Android 12+) / `targetSdk 36`.

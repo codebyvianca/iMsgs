@@ -6,26 +6,28 @@ import android.content.BroadcastReceiver
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
-import android.os.Build
 import android.provider.Telephony
-import android.telephony.SmsManager
+import com.msgs.ndev.app.data.ScheduledMessageStore
+import com.msgs.ndev.app.data.ScheduledSms
 import kotlin.concurrent.thread
 
 class ScheduledMessageReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
+        val id = intent.getStringExtra(EXTRA_ID)
         val address = intent.getStringExtra(EXTRA_ADDRESS)?.takeIf { it.isNotBlank() } ?: return
         val body = intent.getStringExtra(EXTRA_BODY)?.takeIf { it.isNotBlank() } ?: return
+        val subId = intent.getIntExtra(EXTRA_SUB_ID, -1).takeIf { it >= 0 }
         val pendingResult = goAsync()
         val appContext = context.applicationContext
 
         thread(name = "scheduled-sms") {
             try {
-                val smsManager: SmsManager = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                    appContext.getSystemService(SmsManager::class.java) ?: return@thread
-                } else {
-                    @Suppress("DEPRECATION")
-                    SmsManager.getDefault()
+                if (id != null) {
+                    val store = ScheduledMessageStore(appContext)
+                    if (store.get(id) == null) return@thread
+                    store.remove(id)
                 }
+                val smsManager = SimManager.smsManagerFor(appContext, subId) ?: return@thread
                 val parts = smsManager.divideMessage(body)
                 if (parts.size > 1) {
                     smsManager.sendMultipartTextMessage(address, null, parts, null, null)
@@ -51,23 +53,53 @@ class ScheduledMessageReceiver : BroadcastReceiver() {
     }
 
     companion object {
+        const val EXTRA_ID = "scheduled_id"
         const val EXTRA_ADDRESS = "scheduled_address"
         const val EXTRA_BODY = "scheduled_body"
+        const val EXTRA_SUB_ID = "scheduled_sub_id"
 
-        fun schedule(context: Context, address: String, body: String, triggerAtMs: Long) {
+        fun schedule(context: Context, address: String, body: String, triggerAtMs: Long, subscriptionId: Int? = null): ScheduledSms {
+            val item = ScheduledSms(
+                address = address,
+                body = body,
+                triggerAtMs = triggerAtMs,
+                subscriptionId = subscriptionId,
+            )
+            ScheduledMessageStore(context).add(item)
+            armAlarm(context, item)
+            return item
+        }
+
+        fun armAlarm(context: Context, item: ScheduledSms) {
             val am = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-            val requestCode = (address.hashCode() * 31 + body.hashCode()) and 0x7fffffff
-            val intent = Intent(context, ScheduledMessageReceiver::class.java).apply {
-                putExtra(EXTRA_ADDRESS, address)
-                putExtra(EXTRA_BODY, body)
+            val pi = pendingIntent(context, item)
+            am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, item.triggerAtMs, pi)
+        }
+
+        fun cancel(context: Context, id: String) {
+            val store = ScheduledMessageStore(context)
+            val existing = store.get(id)
+            store.remove(id)
+            if (existing != null) {
+                val am = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+                am.cancel(pendingIntent(context, existing))
             }
-            val pi = PendingIntent.getBroadcast(
+        }
+
+        private fun pendingIntent(context: Context, item: ScheduledSms): PendingIntent {
+            val requestCode = item.id.hashCode() and 0x7fffffff
+            val intent = Intent(context, ScheduledMessageReceiver::class.java).apply {
+                putExtra(EXTRA_ID, item.id)
+                putExtra(EXTRA_ADDRESS, item.address)
+                putExtra(EXTRA_BODY, item.body)
+                putExtra(EXTRA_SUB_ID, item.subscriptionId ?: -1)
+            }
+            return PendingIntent.getBroadcast(
                 context,
                 requestCode,
                 intent,
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
             )
-            am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMs, pi)
         }
     }
 }

@@ -1,0 +1,20 @@
+<resources>
+    <string name="app_name">iMsgs</string>
+    <string name="tab_chats">चैट</string>
+    <string name="tab_unread">अपठित</string>
+    <string name="tab_money">पैसे</string>
+    <string name="tab_codes">कोड</string>
+    <string name="action_mark_read">पढ़ा गया</string>
+    <string name="action_delete">हटाएं</string>
+    <string name="action_reply">उत्तर दें</string>
+    <string name="action_undo">वापस लें</string>
+    <string name="action_cancel">रद्द करें</string>
+    <string name="action_settings">सेटिंग्स</string>
+    <string name="default_sms_title">iMsgs को डिफ़ॉल्ट SMS ऐप बनाएं</string>
+    <string name="default_sms_set">डिफ़ॉल्ट बनाएं</string>
+    <string name="default_sms_later">अभी नहीं</string>
+    <string name="composer_placeholder">टेक्स्ट संदेश</string>
+    <string name="sending_in_3s">3 सेकंड में भेजा जा रहा है…</string>
+    <string name="not_sent_retry">नहीं भेजा गया · फिर कोशिश करें</string>
+    <string name="delivered">पहुंच गया</string>
+</resources>
