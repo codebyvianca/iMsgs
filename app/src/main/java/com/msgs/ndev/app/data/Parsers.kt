@@ -65,6 +65,19 @@ object Parsers {
         )
     }
 
+    fun categorizeTransaction(body: String, senderName: String, isCredit: Boolean): String {
+        if (isCredit) return "Income"
+        val haystack = "$body $senderName".lowercase()
+        fun has(vararg words: String) = words.any { it in haystack }
+        return when {
+            has("zomato", "swiggy", "restaurant", "cafe", "coffee", "pizza", "domino", "mcdonald", "burger", "bakery", "blinkit", "zepto", "food") -> "Food"
+            has("amazon", "flipkart", "myntra", "ajio", "store", "shop", "mart", "mall") -> "Shopping"
+            has("electric", "bill", "recharge", "broadband", "wifi", "insurance", "premium", "emi", "fuel", "petrol", "diesel", "hpcl", "indian oil", "bpcl") -> "Bills"
+            has("transfer", "sent to", "paid to", "upi/", "via upi", "sent rs", "neft", "imps", "rtgs") -> "Transfers"
+            else -> "Other"
+        }
+    }
+
     fun parseAmountValue(amount: String): Double =
         amount.replace(",", "").toDoubleOrNull()?.takeIf { it.isFinite() && it >= 0.0 } ?: 0.0
 
@@ -113,6 +126,7 @@ object Parsers {
             senderName = senderName,
             timestampMs = timestampMs,
             address = address,
+            category = categorizeTransaction(body, senderName, isCredit),
         )
     }
 

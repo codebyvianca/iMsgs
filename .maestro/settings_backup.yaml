@@ -1,0 +1,12 @@
+appId: com.msgs.ndev.app
+name: Settings shows backup actions
+---
+- launchApp
+- tapOn: "Settings|⚙"
+- swipe:
+    startPoint: "50%, 80%"
+    endPoint: "50%, 30%"
+- swipe:
+    startPoint: "50%, 80%"
+    endPoint: "50%, 30%"
+- assertVisible: "Export backup|Check for updates"

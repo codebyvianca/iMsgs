@@ -1,0 +1,35 @@
+<resources>
+    <string name="app_name">iMsgs</string>
+    <string name="tab_chats">Discussions</string>
+    <string name="tab_unread">Non lus</string>
+    <string name="tab_money">Argent</string>
+    <string name="tab_codes">Codes</string>
+    <string name="action_mark_read">Marquer comme lu</string>
+    <string name="action_delete">Supprimer</string>
+    <string name="action_reply">Répondre</string>
+    <string name="action_undo">Annuler</string>
+    <string name="action_cancel">Annuler</string>
+    <string name="action_settings">Réglages</string>
+    <string name="default_sms_title">Définir iMsgs par défaut</string>
+    <string name="default_sms_body">Faites d’iMsgs votre application SMS par défaut pour envoyer, recevoir et organiser vos messages en toute simplicité.</string>
+    <string name="default_sms_set">Définir par défaut</string>
+    <string name="default_sms_later">Pas maintenant</string>
+    <string name="app_lock_prompt_title">Déverrouiller iMsgs</string>
+    <string name="app_lock_prompt_subtitle">Utilisez l’empreinte, le visage ou le code PIN pour voir vos messages.</string>
+    <string name="app_lock_unlock">Déverrouiller</string>
+    <string name="settings_reduce_transparency">Réduire la transparence</string>
+    <string name="settings_reduce_transparency_sub">Surfaces pleines au lieu du flou verre</string>
+    <string name="settings_app_lock">Verrouillage de l’app</string>
+    <string name="settings_app_lock_sub">Exiger biométrie ou code PIN à l’ouverture d’iMsgs</string>
+    <string name="settings_app_lock_unavailable">Configurez d’abord un verrouillage d’écran ou la biométrie</string>
+    <string name="composer_placeholder">Écrire un message</string>
+    <string name="sending_in_3s">Envoi dans 3 s…</string>
+    <string name="not_sent_retry">Non envoyé · Touchez pour réessayer</string>
+    <string name="delivered">Livré</string>
+    <string name="money_received">Reçu</string>
+    <string name="money_spent">Dépensé</string>
+    <string name="money_net">Net</string>
+    <string name="money_period_day">Jour</string>
+    <string name="money_period_week">Semaine</string>
+    <string name="money_period_month">Mois</string>
+</resources>

@@ -1128,7 +1128,7 @@ private fun TransactionRow(txn: TransactionItem, showDivider: Boolean) {
             Spacer(Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(if (txn.isCredit) "Received" else "Spent", color = colors.label, style = MessagesType.headline)
-                Text(txn.accountLabel, color = colors.secondaryLabel, style = MessagesType.footnote, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text("${txn.accountLabel} · ${txn.category}", color = colors.secondaryLabel, style = MessagesType.footnote, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Spacer(Modifier.width(10.dp))
             Text(

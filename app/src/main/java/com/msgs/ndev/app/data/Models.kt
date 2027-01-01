@@ -109,6 +109,7 @@ data class TransactionItem(
     val senderName: String,
     val timestampMs: Long,
     val address: String,
+    val category: String = "Other",
 )
 
 data class AppSettings(

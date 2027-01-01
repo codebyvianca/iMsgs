@@ -1,0 +1,8 @@
+appId: com.msgs.ndev.app
+name: Money tab summary renders
+---
+- launchApp
+- tapOn:
+    text: "Money"
+    optional: true
+- assertVisible: "Received"

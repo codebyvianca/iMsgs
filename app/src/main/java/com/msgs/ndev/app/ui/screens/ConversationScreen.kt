@@ -14,6 +14,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -40,6 +41,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.Reply
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.Block
@@ -72,6 +74,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.TransformOrigin
@@ -172,6 +175,12 @@ fun ConversationScreen(
     var showScheduleDialog by remember { mutableStateOf(false) }
     var selectedMessage by remember { mutableStateOf<MessageItem?>(null) }
     var isBlocked by remember(thread.address) { mutableStateOf(false) }
+    var replyTo by remember(thread.normalizedAddress) { mutableStateOf<MessageItem?>(null) }
+
+    fun withReply(raw: String): String {
+        val quoted = replyTo?.body?.trim()?.take(120)?.takeIf { it.isNotEmpty() } ?: return raw
+        return if (raw.isBlank()) "\"$quoted\"" else "\"$quoted\" —\n$raw"
+    }
     var pendingSendText by remember { mutableStateOf<String?>(null) }
     var pendingSendMedia by remember { mutableStateOf<List<Uri>>(emptyList()) }
     var pendingSendJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
@@ -282,6 +291,7 @@ fun ConversationScreen(
                         simLabel = if (isLastInGroup) SimManager.labelForSubscriptionId(msg.subscriptionId, activeSims.value) else null,
                         scamWarning = scam,
                         onLongPress = { selectedMessage = msg },
+                        onSwipeReply = { replyTo = msg },
                         onRetry = if (msg.failed) {
                             {
                                 scope.launch {
@@ -440,6 +450,28 @@ fun ConversationScreen(
                         .padding(start = 12.dp, bottom = 6.dp)
                         .clickable { attachments = emptyList() },
                 )
+            }
+            replyTo?.let { quoted ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 6.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(colors.cardBackground)
+                        .border(0.5.dp, colors.separator, RoundedCornerShape(14.dp))
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Icon(Icons.AutoMirrored.Rounded.Reply, contentDescription = null, tint = colors.accent, modifier = Modifier.size(16.dp))
+                    Text(quoted.body, color = colors.secondaryLabel, style = MessagesType.caption, modifier = Modifier.weight(1f), maxLines = 1)
+                    Text(
+                        "✕",
+                        color = colors.secondaryLabel,
+                        style = MessagesType.callout,
+                        modifier = Modifier.clip(CircleShape).clickable { replyTo = null }.padding(horizontal = 8.dp, vertical = 2.dp),
+                    )
+                }
             }
             if (scheduledItems.isNotEmpty()) {
                 val first = scheduledItems.first()
@@ -618,7 +650,8 @@ fun ConversationScreen(
                                     pendingSendJob?.cancel()
                                     dispatchSend(prevText.orEmpty(), prevMedia)
                                 }
-                                val text = draft.trim()
+                                val text = withReply(draft.trim())
+                                replyTo = null
                                 val media = attachments
                                 draft = ""
                                 attachments = emptyList()
@@ -655,6 +688,7 @@ fun ConversationScreen(
                 alignment = Alignment.Center,
                 anchorOrigin = TransformOrigin(0.5f, 0.5f),
                 actions = listOf(
+                    MenuAction("Reply", Icons.AutoMirrored.Rounded.Reply) { replyTo = activeMsg },
                     MenuAction("Copy", Icons.Rounded.ContentCopy) { copyText(context, activeMsg.body) },
                     MenuAction("Share", Icons.Rounded.Share) {
                         context.startActivity(
@@ -669,7 +703,7 @@ fun ConversationScreen(
         }
     }
     if (showScheduleDialog) {
-        val textToSchedule = draft.trim()
+        val textToSchedule = withReply(draft.trim())
         AlertDialog(
             onDismissRequest = { showScheduleDialog = false },
             containerColor = colors.cardBackground,
@@ -712,6 +746,7 @@ fun ConversationScreen(
                                     )
                                     scheduledItems = ScheduledMessageStore(context).forAddress(thread.address)
                                     draft = ""
+                                    replyTo = null
                                     repository.saveDraft(thread.address, "")
                                     showScheduleDialog = false
                                     Toast.makeText(context, "Scheduled ($label)", Toast.LENGTH_SHORT).show()
@@ -752,6 +787,7 @@ fun ConversationScreen(
                                                     )
                                                     scheduledItems = ScheduledMessageStore(context).forAddress(thread.address)
                                                     draft = ""
+                                                    replyTo = null
                                                     repository.saveDraft(thread.address, "")
                                                     val label = ScheduledMessageStore.formatScheduledTime(chosen)
                                                     Toast.makeText(context, "Scheduled ($label)", Toast.LENGTH_SHORT).show()
@@ -795,6 +831,7 @@ private fun MessageRow(
     scamWarning: Boolean,
     onLongPress: () -> Unit,
     onRetry: (() -> Unit)? = null,
+    onSwipeReply: (() -> Unit)? = null,
 ) {
     val colors = MessagesTheme.colors
     val big = 20.dp
@@ -832,9 +869,25 @@ private fun MessageRow(
                             else -> Modifier
                         },
                     )
+                    .then(
+                        if (onSwipeReply != null) {
+                            Modifier.pointerInput(msg.id) {
+                                var total = 0f
+                                detectHorizontalDragGestures(
+                                    onDragStart = { total = 0f },
+                                    onDragEnd = { if (total > 90f) onSwipeReply.invoke() },
+                                    onHorizontalDrag = { change, amount ->
+                                        total += amount
+                                        change.consume()
+                                    },
+                                )
+                            }
+                        } else Modifier,
+                    )
                     .combinedClickable(
                         onClick = { onRetry?.invoke() },
                         onLongClick = onLongPress,
+                        onLongClickLabel = "Message options",
                     )
                     .padding(horizontal = 14.dp, vertical = 9.dp),
             ) {

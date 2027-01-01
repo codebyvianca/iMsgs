@@ -1,0 +1,35 @@
+<resources>
+    <string name="app_name">iMsgs</string>
+    <string name="tab_chats">চ্যাট</string>
+    <string name="tab_unread">অপঠিত</string>
+    <string name="tab_money">অর্থ</string>
+    <string name="tab_codes">কোড</string>
+    <string name="action_mark_read">পড়া হয়েছে চিহ্নিত করুন</string>
+    <string name="action_delete">মুছুন</string>
+    <string name="action_reply">উত্তর দিন</string>
+    <string name="action_undo">পূর্বাবস্থায় ফেরান</string>
+    <string name="action_cancel">বাতিল</string>
+    <string name="action_settings">সেটিংস</string>
+    <string name="default_sms_title">iMsgs কে ডিফল্ট SMS অ্যাপ করুন</string>
+    <string name="default_sms_body">টেক্সট পাঠাতে, পেতে ও সাজাতে iMsgs-কে আপনার ডিফল্ট SMS অ্যাপ করুন।</string>
+    <string name="default_sms_set">ডিফল্ট করুন</string>
+    <string name="default_sms_later">এখন নয়</string>
+    <string name="app_lock_prompt_title">iMsgs আনলক করুন</string>
+    <string name="app_lock_prompt_subtitle">আপনার বার্তা দেখতে আঙুলের ছাপ, মুখ বা PIN ব্যবহার করুন।</string>
+    <string name="app_lock_unlock">আনলক</string>
+    <string name="settings_reduce_transparency">স্বচ্ছতা কমান</string>
+    <string name="settings_reduce_transparency_sub">লাইভ গ্লাস ব্লারের বদলে কঠিন পৃষ্ঠ</string>
+    <string name="settings_app_lock">অ্যাপ লক</string>
+    <string name="settings_app_lock_sub">iMsgs খুললে বায়োমেট্রিক বা PIN চান</string>
+    <string name="settings_app_lock_unavailable">আগে স্ক্রিন লক বা বায়োমেট্রিক সেট করুন</string>
+    <string name="composer_placeholder">টেক্সট বার্তা</string>
+    <string name="sending_in_3s">3 সেকেন্ডে পাঠানো হচ্ছে…</string>
+    <string name="not_sent_retry">পাঠানো হয়নি · আবার চেষ্টা করতে ট্যাপ করুন</string>
+    <string name="delivered">পৌঁছে গেছে</string>
+    <string name="money_received">প্রাপ্ত</string>
+    <string name="money_spent">খরচ</string>
+    <string name="money_net">নিট</string>
+    <string name="money_period_day">দিন</string>
+    <string name="money_period_week">সপ্তাহ</string>
+    <string name="money_period_month">মাস</string>
+</resources>

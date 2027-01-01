@@ -1,0 +1,35 @@
+<resources>
+    <string name="app_name">iMsgs</string>
+    <string name="tab_chats">చాట్‌లు</string>
+    <string name="tab_unread">చదవనివి</string>
+    <string name="tab_money">డబ్బు</string>
+    <string name="tab_codes">కోడ్‌లు</string>
+    <string name="action_mark_read">చదివినట్లు గుర్తించు</string>
+    <string name="action_delete">తొలగించు</string>
+    <string name="action_reply">ప్రత్యుత్తరం</string>
+    <string name="action_undo">రద్దు చేయి</string>
+    <string name="action_cancel">రద్దు</string>
+    <string name="action_settings">సెట్టింగ్‌లు</string>
+    <string name="default_sms_title">iMsgs ని డిఫాల్ట్‌గా సెట్ చేయండి</string>
+    <string name="default_sms_body">టెక్స్ట్‌లను పంపడానికి, స్వీకరించడానికి మరియు నిర్వహించడానికి iMsgs ని మీ డిఫాల్ట్ SMS యాప్‌గా చేయండి.</string>
+    <string name="default_sms_set">డిఫాల్ట్‌గా సెట్ చేయండి</string>
+    <string name="default_sms_later">ఇప్పుడు వద్దు</string>
+    <string name="app_lock_prompt_title">iMsgs అన్‌లాక్ చేయండి</string>
+    <string name="app_lock_prompt_subtitle">మీ సందేశాలను చూడటానికి వేలిముద్ర, ముఖం లేదా PIN ని ఉపయోగించండి.</string>
+    <string name="app_lock_unlock">అన్‌లాక్ చేయండి</string>
+    <string name="settings_reduce_transparency">పారదర్శకత తగ్గించండి</string>
+    <string name="settings_reduce_transparency_sub">ప్రత్యక్ష గాజు బ్లర్ బదులు దృఢ ఉపరితలాలు</string>
+    <string name="settings_app_lock">యాప్ లాక్</string>
+    <string name="settings_app_lock_sub">iMsgs తెరవడానికి బయోమెట్రిక్ లేదా PIN అడగండి</string>
+    <string name="settings_app_lock_unavailable">ముందు స్క్రీన్ లాక్ లేదా బయోమెట్రిక్‌ను సెటప్ చేయండి</string>
+    <string name="composer_placeholder">టెక్స్ట్ సందేశం</string>
+    <string name="sending_in_3s">3 సెకన్లలో పంపుతోంది…</string>
+    <string name="not_sent_retry">పంపబడలేదు · మళ్లీ ప్రయత్నించడానికి నొక్కండి</string>
+    <string name="delivered">అందించబడింది</string>
+    <string name="money_received">అందుకున్నది</string>
+    <string name="money_spent">ఖర్చు</string>
+    <string name="money_net">నికరం</string>
+    <string name="money_period_day">రోజు</string>
+    <string name="money_period_week">వారం</string>
+    <string name="money_period_month">నెల</string>
+</resources>

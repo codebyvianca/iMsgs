@@ -1,0 +1,35 @@
+<resources>
+    <string name="app_name">iMsgs</string>
+    <string name="tab_chats">அரட்டைகள்</string>
+    <string name="tab_unread">படிக்காதவை</string>
+    <string name="tab_money">பணம்</string>
+    <string name="tab_codes">குறியீடுகள்</string>
+    <string name="action_mark_read">படித்ததாகக் குறி</string>
+    <string name="action_delete">நீக்கு</string>
+    <string name="action_reply">பதிலளி</string>
+    <string name="action_undo">திரும்பப் பெறு</string>
+    <string name="action_cancel">ரத்து செய்</string>
+    <string name="action_settings">அமைப்புகள்</string>
+    <string name="default_sms_title">iMsgs ஐ இயல்புநிலையாக அமை</string>
+    <string name="default_sms_body">குறுந்தகவல்களை அனுப்ப, பெற மற்றும் ஒழுங்கமைக்க iMsgs ஐ உங்கள் இயல்புநிலை SMS பயன்பாடாக அமைக்கவும்.</string>
+    <string name="default_sms_set">இயல்புநிலையாக அமை</string>
+    <string name="default_sms_later">இப்போது வேண்டாம்</string>
+    <string name="app_lock_prompt_title">iMsgs ஐத் திற</string>
+    <string name="app_lock_prompt_subtitle">உங்கள் செய்திகளைக் காண கைரேகை, முகம் அல்லது PIN ஐப் பயன்படுத்தவும்.</string>
+    <string name="app_lock_unlock">திற</string>
+    <string name="settings_reduce_transparency">வெளிப்படைத்தன்மையைக் குறை</string>
+    <string name="settings_reduce_transparency_sub">நேரடி கண்ணாடி மங்கலுக்குப் பதிலாக திட மேற்பரப்புகள்</string>
+    <string name="settings_app_lock">பயன்பாட்டுப் பூட்டு</string>
+    <string name="settings_app_lock_sub">iMsgs ஐத் திறக்கும்போது உயிரியல் அல்லது PIN கேள்</string>
+    <string name="settings_app_lock_unavailable">முதலில் திரைப் பூட்டு அல்லது உயிரியலை அமைக்கவும்</string>
+    <string name="composer_placeholder">உரைச் செய்தி</string>
+    <string name="sending_in_3s">3 வினாடிகளில் அனுப்பப்படுகிறது…</string>
+    <string name="not_sent_retry">அனுப்பப்படவில்லை · மீண்டும் முயற்சிக்கத் தட்டவும்</string>
+    <string name="delivered">வழங்கப்பட்டது</string>
+    <string name="money_received">பெறப்பட்டது</string>
+    <string name="money_spent">செலவிடப்பட்டது</string>
+    <string name="money_net">நிகரம்</string>
+    <string name="money_period_day">நாள்</string>
+    <string name="money_period_week">வாரம்</string>
+    <string name="money_period_month">மாதம்</string>
+</resources>

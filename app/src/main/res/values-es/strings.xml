@@ -1,0 +1,35 @@
+<resources>
+    <string name="app_name">iMsgs</string>
+    <string name="tab_chats">Chats</string>
+    <string name="tab_unread">No leídos</string>
+    <string name="tab_money">Dinero</string>
+    <string name="tab_codes">Códigos</string>
+    <string name="action_mark_read">Marcar como leído</string>
+    <string name="action_delete">Eliminar</string>
+    <string name="action_reply">Responder</string>
+    <string name="action_undo">Deshacer</string>
+    <string name="action_cancel">Cancelar</string>
+    <string name="action_settings">Ajustes</string>
+    <string name="default_sms_title">Establecer iMsgs como predeterminado</string>
+    <string name="default_sms_body">Haz de iMsgs tu aplicación de SMS predeterminada para enviar, recibir y organizar mensajes sin problemas.</string>
+    <string name="default_sms_set">Establecer predeterminado</string>
+    <string name="default_sms_later">Ahora no</string>
+    <string name="app_lock_prompt_title">Desbloquear iMsgs</string>
+    <string name="app_lock_prompt_subtitle">Usa huella, rostro o PIN para ver tus mensajes.</string>
+    <string name="app_lock_unlock">Desbloquear</string>
+    <string name="settings_reduce_transparency">Reducir transparencia</string>
+    <string name="settings_reduce_transparency_sub">Superficies sólidas en lugar de desenfoque de cristal</string>
+    <string name="settings_app_lock">Bloqueo de la app</string>
+    <string name="settings_app_lock_sub">Exigir biometría o PIN al abrir iMsgs</string>
+    <string name="settings_app_lock_unavailable">Configura primero un bloqueo de pantalla o biometría</string>
+    <string name="composer_placeholder">Escribir mensaje</string>
+    <string name="sending_in_3s">Enviando en 3s…</string>
+    <string name="not_sent_retry">No enviado · Toca para reintentar</string>
+    <string name="delivered">Entregado</string>
+    <string name="money_received">Recibido</string>
+    <string name="money_spent">Gastado</string>
+    <string name="money_net">Neto</string>
+    <string name="money_period_day">Día</string>
+    <string name="money_period_week">Semana</string>
+    <string name="money_period_month">Mes</string>
+</resources>

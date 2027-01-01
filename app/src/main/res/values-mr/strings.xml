@@ -1,0 +1,35 @@
+<resources>
+    <string name="app_name">iMsgs</string>
+    <string name="tab_chats">चॅट</string>
+    <string name="tab_unread">न वाचलेले</string>
+    <string name="tab_money">पैसे</string>
+    <string name="tab_codes">कोड</string>
+    <string name="action_mark_read">वाचलेले म्हणून चिन्हांकित करा</string>
+    <string name="action_delete">हटवा</string>
+    <string name="action_reply">उत्तर द्या</string>
+    <string name="action_undo">पूर्ववत करा</string>
+    <string name="action_cancel">रद्द करा</string>
+    <string name="action_settings">सेटिंग्ज</string>
+    <string name="default_sms_title">iMsgs ला डीफॉल्ट SMS अॅप करा</string>
+    <string name="default_sms_body">मजकूर पाठवण्यासाठी, मिळवण्यासाठी आणि व्यवस्थित करण्यासाठी iMsgs ला तुमचे डीफॉल्ट SMS अॅप करा.</string>
+    <string name="default_sms_set">डीफॉल्ट करा</string>
+    <string name="default_sms_later">आता नाही</string>
+    <string name="app_lock_prompt_title">iMsgs अनलॉक करा</string>
+    <string name="app_lock_prompt_subtitle">तुमचे संदेश पाहण्यासाठी फिंगरप्रिंट, चेहरा किंवा PIN वापरा.</string>
+    <string name="app_lock_unlock">अनलॉक करा</string>
+    <string name="settings_reduce_transparency">पारदर्शकता कमी करा</string>
+    <string name="settings_reduce_transparency_sub">लाइव्ह ग्लास ब्लरऐवजी घन पृष्ठभाग</string>
+    <string name="settings_app_lock">अ‍ॅप लॉक</string>
+    <string name="settings_app_lock_sub">iMsgs उघडताना बायोमेट्रिक किंवा PIN मागा</string>
+    <string name="settings_app_lock_unavailable">आधी स्क्रीन लॉक किंवा बायोमेट्रिक सेट करा</string>
+    <string name="composer_placeholder">मजकूर संदेश</string>
+    <string name="sending_in_3s">3 सेकंदात पाठवत आहे…</string>
+    <string name="not_sent_retry">पाठवले नाही · पुन्हा प्रयत्न करण्यासाठी टॅप करा</string>
+    <string name="delivered">पोहोचले</string>
+    <string name="money_received">मिळाले</string>
+    <string name="money_spent">खर्च</string>
+    <string name="money_net">निव्वळ</string>
+    <string name="money_period_day">दिवस</string>
+    <string name="money_period_week">आठवडा</string>
+    <string name="money_period_month">महिना</string>
+</resources>

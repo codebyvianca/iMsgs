@@ -1,0 +1,6 @@
+appId: com.msgs.ndev.app
+name: Inbox opens with threads
+---
+- launchApp
+- assertVisible: "Messages"
+- assertVisible: "All caught up|unread"
