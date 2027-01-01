@@ -100,11 +100,15 @@ fun OnboardingScreens(
             .windowInsetsPadding(WindowInsets.statusBars)
             .windowInsetsPadding(WindowInsets.navigationBars),
     ) {
-        Column(
+        Box(
             modifier = Modifier
                 .fillMaxSize()
                 .glasmioSource(backdrop)
-                .background(colors.background)
+                .background(colors.background),
+        )
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
                 .padding(horizontal = 24.dp, vertical = 20.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
