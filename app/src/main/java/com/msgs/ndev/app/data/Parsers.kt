@@ -10,8 +10,9 @@ object Parsers {
         """(?:a/c|acct|account|card)(?:\s*no\.?)?[\s:]*(?:ending(?:\s+with)?\s*|[x*]+\s*)?(\d{3,6})\b""",
         RegexOption.IGNORE_CASE,
     )
-    private val creditWord = Regex("""\b(credited|received|deposited|refund(?:ed)?)\b""", RegexOption.IGNORE_CASE)
+    private val creditWord = Regex("""\b(credited|received|deposited|refund(?:ed)?|reversed)\b""", RegexOption.IGNORE_CASE)
     private val debitWord = Regex("""\b(debited|spent|paid|withdrawn|purchase(?:d)?)\b""", RegexOption.IGNORE_CASE)
+    private val nonCompletedTxn = Regex("""\b(not\s+debited|will\s+be\s+debited|auto[- ]?pay\s+mandate|mandate\s+created|transaction\s+failed|txn\s+failed|declined|unsuccessful)\b""", RegexOption.IGNORE_CASE)
     private val balancePrefix = Regex("""(?:avl\.?|available|clear|closing|current)\s*bal(?:ance)?\s*[:\-]?\s*$""", RegexOption.IGNORE_CASE)
     private val promoAmountPrefix = Regex("""\b(?:flat|upto|up\s+to|save|get|win|earn)\s+$""", RegexOption.IGNORE_CASE)
     private val validityMinutes = Regex("""valid\s+(?:for\s+)?(\d{1,3})\s*(?:min|mins|minute|minutes)\b""", RegexOption.IGNORE_CASE)
@@ -84,6 +85,7 @@ object Parsers {
 
     fun extractTransaction(id: String, body: String, senderName: String, address: String, timestampMs: Long): TransactionItem? {
         if (isPromotionalSender(address)) return null
+        if (nonCompletedTxn.containsMatchIn(body)) return null
         val creditMatch = creditWord.find(body)
         val debitMatch = debitWord.find(body)
         if (creditMatch == null && debitMatch == null) return null

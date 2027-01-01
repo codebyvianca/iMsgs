@@ -94,4 +94,15 @@ class ParsersTest {
         ActiveConversationManager.setActive(null)
         assertFalse(ActiveConversationManager.isActive("9812345678"))
     }
+
+    @Test
+    fun transactionIgnoresMandatesDeclinesAndMarksReversalsAsCredit() {
+        assertNull(Parsers.extractTransaction("4", "UPI AutoPay mandate created for Rs. 199", "BANK", "VM-BANK-S", 0L))
+        assertNull(Parsers.extractTransaction("5", "Rs. 500 transaction failed and was not debited", "BANK", "VM-BANK-S", 0L))
+        assertNull(Parsers.extractTransaction("6", "Rs. 299 will be debited tomorrow", "BANK", "VM-BANK-S", 0L))
+        val rev = Parsers.extractTransaction("7", "Rs. 1,200.00 reversed to A/c XX4321", "HDFC", "VM-HDFC-S", 0L)
+        assertNotNull(rev)
+        assertTrue(rev!!.isCredit)
+        assertEquals("1,200.00", rev.amount)
+    }
 }
