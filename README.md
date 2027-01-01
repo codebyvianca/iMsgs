@@ -24,7 +24,24 @@ Everything runs **100% on-device** — OTP extraction, bank/UPI Money summaries,
 
 ![iMsgs Settings: Clear to Tinted glass slider, Sage + Cream light and dark mode, alternate app icons](screenshots/settings_showcase.png)
 
-<sub>All visuals use synthetic demo data — zero personal contacts, numbers, or real SMS messages.</sub>
+<sub>All concept visuals above use synthetic demo data — zero personal contacts, numbers, or real SMS messages.</sub>
+
+### Live Device Captures (Android 17, Redacted)
+
+<table>
+  <tr>
+    <td align="center"><img src="screenshots/real_inbox_light.png" width="220" alt="Real Inbox Light Mode (Redacted)"><br><b>Inbox (Light)</b></td>
+    <td align="center"><img src="screenshots/real_inbox_dark.png" width="220" alt="Real Inbox Dark Mode (Redacted)"><br><b>Inbox (Dark)</b></td>
+    <td align="center"><img src="screenshots/real_menu_light.png" width="220" alt="Real In-Window Glasmio Menu (Redacted)"><br><b>In-Window Menu</b></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="screenshots/real_conversation_light.png" width="220" alt="Real Conversation Light Mode (Redacted)"><br><b>Conversation (Light)</b></td>
+    <td align="center"><img src="screenshots/real_settings_light.png" width="220" alt="Real Settings Light Mode"><br><b>Settings (Light)</b></td>
+    <td align="center"><img src="screenshots/real_settings_dark.png" width="220" alt="Real Settings Dark Mode"><br><b>Settings (Dark)</b></td>
+  </tr>
+</table>
+
+<sub>Captured on Android 17 (CPH2745). All names, phone numbers, sender IDs, and message contents are triple-pass blurred for privacy.</sub>
 
 ---
 
