@@ -424,7 +424,11 @@ fun ConversationScreen(
                 ) {
                     Icon(Icons.Rounded.Schedule, contentDescription = null, tint = colors.accent, modifier = Modifier.size(16.dp))
                     Text(
-                        text = if (scheduledItems.size == 1) "Scheduled: ${first.body}" else "${scheduledItems.size} scheduled messages",
+                        text = if (scheduledItems.size == 1) {
+                            "${ScheduledMessageStore.formatScheduledTime(first.triggerAtMs)} · ${first.body}"
+                        } else {
+                            "${scheduledItems.size} scheduled · next ${ScheduledMessageStore.formatScheduledTime(first.triggerAtMs)}"
+                        },
                         color = colors.label,
                         style = MessagesType.caption,
                         modifier = Modifier.weight(1f),
@@ -564,28 +568,34 @@ fun ConversationScreen(
                         .liquidPress(enabled = canSend, reducedMotion = colors.reducedMotion)
                         .clip(CircleShape)
                         .background(if (canSend) colors.accent else colors.tertiaryBackground)
-                        .clickable(enabled = canSend) {
-                            val prevText = pendingSendText
-                            val prevMedia = pendingSendMedia
-                            if (prevText != null || prevMedia.isNotEmpty()) {
-                                pendingSendJob?.cancel()
-                                dispatchSend(prevText.orEmpty(), prevMedia)
-                            }
-                            val text = draft.trim()
-                            val media = attachments
-                            draft = ""
-                            attachments = emptyList()
-                            repository.saveDraft(thread.address, "")
-                            pendingSendText = text
-                            pendingSendMedia = media
-                            pendingSendJob = scope.launch {
-                                kotlinx.coroutines.delay(3000L)
-                                pendingSendText = null
-                                pendingSendMedia = emptyList()
-                                pendingSendJob = null
-                                dispatchSend(text, media)
-                            }
-                        },
+                        .combinedClickable(
+                            enabled = canSend,
+                            onLongClick = {
+                                if (draft.isNotBlank()) showScheduleDialog = true
+                            },
+                            onClick = {
+                                val prevText = pendingSendText
+                                val prevMedia = pendingSendMedia
+                                if (prevText != null || prevMedia.isNotEmpty()) {
+                                    pendingSendJob?.cancel()
+                                    dispatchSend(prevText.orEmpty(), prevMedia)
+                                }
+                                val text = draft.trim()
+                                val media = attachments
+                                draft = ""
+                                attachments = emptyList()
+                                repository.saveDraft(thread.address, "")
+                                pendingSendText = text
+                                pendingSendMedia = media
+                                pendingSendJob = scope.launch {
+                                    kotlinx.coroutines.delay(3000L)
+                                    pendingSendText = null
+                                    pendingSendMedia = emptyList()
+                                    pendingSendJob = null
+                                    dispatchSend(text, media)
+                                }
+                            },
+                        ),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
@@ -672,6 +682,58 @@ fun ConversationScreen(
                         ) {
                             Text(label, color = colors.label, style = MessagesType.callout)
                         }
+                    }
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(colors.accentContainer)
+                            .border(0.5.dp, colors.accent.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
+                            .clickable {
+                                showScheduleDialog = false
+                                val now = java.util.Calendar.getInstance()
+                                android.app.DatePickerDialog(
+                                    context,
+                                    { _, year, month, day ->
+                                        android.app.TimePickerDialog(
+                                            context,
+                                            { _, hour, minute ->
+                                                val chosen = java.util.Calendar.getInstance().apply {
+                                                    set(year, month, day, hour, minute, 0)
+                                                    set(java.util.Calendar.MILLISECOND, 0)
+                                                }.timeInMillis
+                                                if (chosen <= System.currentTimeMillis() + 30_000L) {
+                                                    Toast.makeText(context, "Pick a future time", Toast.LENGTH_SHORT).show()
+                                                } else {
+                                                    ScheduledMessageReceiver.schedule(
+                                                        context,
+                                                        thread.address,
+                                                        textToSchedule,
+                                                        chosen,
+                                                        selectedSimId,
+                                                    )
+                                                    scheduledItems = ScheduledMessageStore(context).forAddress(thread.address)
+                                                    draft = ""
+                                                    repository.saveDraft(thread.address, "")
+                                                    val label = ScheduledMessageStore.formatScheduledTime(chosen)
+                                                    Toast.makeText(context, "Scheduled ($label)", Toast.LENGTH_SHORT).show()
+                                                }
+                                            },
+                                            now.get(java.util.Calendar.HOUR_OF_DAY),
+                                            now.get(java.util.Calendar.MINUTE),
+                                            false,
+                                        ).show()
+                                    },
+                                    now.get(java.util.Calendar.YEAR),
+                                    now.get(java.util.Calendar.MONTH),
+                                    now.get(java.util.Calendar.DAY_OF_MONTH),
+                                ).apply {
+                                    datePicker.minDate = System.currentTimeMillis() - 1000L
+                                }.show()
+                            }
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                    ) {
+                        Text("Pick date & time…", color = colors.accent, style = MessagesType.callout)
                     }
                 }
             },

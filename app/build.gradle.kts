@@ -12,8 +12,8 @@ android {
         applicationId = "com.msgs.ndev.app"
         minSdk = 31
         targetSdk = 36
-        versionCode = 10
-        versionName = "3.1.2"
+        versionCode = 11
+        versionName = "3.1.3"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

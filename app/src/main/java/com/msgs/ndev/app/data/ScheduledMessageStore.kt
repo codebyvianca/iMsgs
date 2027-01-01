@@ -56,5 +56,24 @@ class ScheduledMessageStore(context: Context) {
 
         fun partitionDue(items: List<ScheduledSms>, nowMs: Long): Pair<List<ScheduledSms>, List<ScheduledSms>> =
             items.partition { it.triggerAtMs <= nowMs }
+
+        fun formatScheduledTime(triggerAtMs: Long, nowMs: Long = System.currentTimeMillis()): String {
+            val target = java.util.Calendar.getInstance().apply { timeInMillis = triggerAtMs }
+            val now = java.util.Calendar.getInstance().apply { timeInMillis = nowMs }
+            val timeFmt = java.text.SimpleDateFormat("h:mm a", java.util.Locale.getDefault())
+            val timeStr = timeFmt.format(target.time)
+            val sameDay = target.get(java.util.Calendar.YEAR) == now.get(java.util.Calendar.YEAR) &&
+                target.get(java.util.Calendar.DAY_OF_YEAR) == now.get(java.util.Calendar.DAY_OF_YEAR)
+            if (sameDay) return "Today $timeStr"
+            val tomorrow = java.util.Calendar.getInstance().apply {
+                timeInMillis = nowMs
+                add(java.util.Calendar.DAY_OF_YEAR, 1)
+            }
+            val isTomorrow = target.get(java.util.Calendar.YEAR) == tomorrow.get(java.util.Calendar.YEAR) &&
+                target.get(java.util.Calendar.DAY_OF_YEAR) == tomorrow.get(java.util.Calendar.DAY_OF_YEAR)
+            if (isTomorrow) return "Tomorrow $timeStr"
+            val dateFmt = java.text.SimpleDateFormat("MMM d", java.util.Locale.getDefault())
+            return "${dateFmt.format(target.time)}, $timeStr"
+        }
     }
 }

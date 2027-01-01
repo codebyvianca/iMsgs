@@ -739,8 +739,26 @@ fun SettingsScreen(
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 ) {
                                     Column(modifier = Modifier.weight(1f)) {
-                                        Text(item.address, color = colors.label, style = MessagesType.caption)
+                                        Text(
+                                            "${item.address} · ${ScheduledMessageStore.formatScheduledTime(item.triggerAtMs)}",
+                                            color = colors.label,
+                                            style = MessagesType.caption,
+                                            maxLines = 1,
+                                        )
                                         Text(item.body, color = colors.secondaryLabel, style = MessagesType.footnote, maxLines = 1)
+                                    }
+                                    TextButton(onClick = {
+                                        ScheduledMessageReceiver.cancel(context, item.id)
+                                        ScheduledMessageReceiver.schedule(
+                                            context,
+                                            item.address,
+                                            item.body,
+                                            maxOf(item.triggerAtMs, System.currentTimeMillis()) + 60 * 60_000L,
+                                            item.subscriptionId,
+                                        )
+                                        scheduledList = ScheduledMessageStore(context).loadAll()
+                                    }) {
+                                        Text("+1h", color = colors.accent)
                                     }
                                     TextButton(onClick = {
                                         ScheduledMessageReceiver.cancel(context, item.id)
