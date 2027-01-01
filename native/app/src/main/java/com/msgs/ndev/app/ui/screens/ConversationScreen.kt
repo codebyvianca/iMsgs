@@ -80,13 +80,13 @@ import com.msgs.ndev.app.ui.glass.AvatarView
 import com.msgs.ndev.app.ui.glass.GlassIconButton
 import com.msgs.ndev.app.ui.glass.LiquidGlassMenu
 import com.msgs.ndev.app.ui.glass.MenuAction
+import com.msgs.ndev.app.ui.glass.glasmioSource
 import com.msgs.ndev.app.ui.glass.liquidPress
+import com.msgs.ndev.app.ui.glass.rememberGlasmioBackdrop
 import com.msgs.ndev.app.ui.glass.safariGlassSurface
 import com.msgs.ndev.app.ui.glass.topBlur
 import com.msgs.ndev.app.ui.theme.MessagesTheme
 import com.msgs.ndev.app.ui.theme.MessagesType
-import dev.liquiddroid.portable.rememberRuneBackdrop
-import dev.liquiddroid.portable.runeSource
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -114,7 +114,7 @@ fun ConversationScreen(
     val context = LocalContext.current
     val colors = MessagesTheme.colors
     val scope = rememberCoroutineScope()
-    val backdrop = rememberRuneBackdrop()
+    val backdrop = rememberGlasmioBackdrop()
     var draft by remember(thread.normalizedAddress) { mutableStateOf(thread.prefs.draft) }
     var attachments by remember { mutableStateOf<List<Uri>>(emptyList()) }
     var showMenu by remember { mutableStateOf(false) }
@@ -145,7 +145,8 @@ fun ConversationScreen(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .runeSource(backdrop)
+                .glasmioSource(backdrop)
+                .background(colors.background)
                 .topBlur(88.dp, colors.barBackdrop, colors.separator, soft = true),
         ) {
             LazyColumn(

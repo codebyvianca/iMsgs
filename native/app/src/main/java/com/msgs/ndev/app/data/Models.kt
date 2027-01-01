@@ -2,12 +2,6 @@ package com.msgs.ndev.app.data
 
 import kotlinx.serialization.Serializable
 
-enum class GlassStyle(val label: String, val subtitle: String) {
-    LIQUID("Liquid", "Refractive lens edge bend (Android 13+)"),
-    FROSTED("Frosted", "Calm flat backdrop blur (Android 12+)"),
-    GLASMIO("Glasmio", "Vibrancy, lens bend & chromatic fringe (Android 12+)"),
-}
-
 enum class BarLayout(val label: String) {
     COMPACT("Compact"),
     BOTTOM("Bottom"),
@@ -112,7 +106,6 @@ data class TransactionItem(
 data class AppSettings(
     val onboardingDone: Boolean = false,
     val themeMode: ThemeModePref = ThemeModePref.SYSTEM,
-    val glassStyle: GlassStyle = GlassStyle.LIQUID,
     val liquidGlassTint: Float = 0.44f, // 0 = Clear, 1 = Tinted
     val barLayout: BarLayout = BarLayout.BOTTOM,
     val landscapeLayout: LandscapeLayout = LandscapeLayout.VERTICAL,

@@ -29,9 +29,13 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.sp
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import com.msgs.ndev.app.R
-import com.msgs.ndev.app.data.GlassStyle
 import com.msgs.ndev.app.data.ThemeModePref
+import io.github.neoruaa.glasmio.core.GlassAppearance
+import io.github.neoruaa.glasmio.core.GlassColors
+import io.github.neoruaa.glasmio.core.GlasmioTheme
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 
@@ -58,7 +62,6 @@ data class MessagesColors(
     val barBackdrop: Color,
     val pillBackground: Color,
     val scrim: Color,
-    val glassStyle: GlassStyle,
     val liquidGlassTint: Float,
     val reducedMotion: Boolean,
 )
@@ -85,7 +88,6 @@ private val SageCreamLight = MessagesColors(
     barBackdrop = Color(0xB3F3EFE4),
     pillBackground = Color(0x1E4B6850),
     scrim = Color(0x471B2219),
-    glassStyle = GlassStyle.LIQUID,
     liquidGlassTint = 0.44f,
     reducedMotion = false,
 )
@@ -112,7 +114,6 @@ private val SageCreamDark = MessagesColors(
     barBackdrop = Color(0xB8161C16),
     pillBackground = Color(0x3898B89B),
     scrim = Color(0x800B0F0B),
-    glassStyle = GlassStyle.LIQUID,
     liquidGlassTint = 0.44f,
     reducedMotion = false,
 )
@@ -254,7 +255,6 @@ fun isSystemReducedMotion(context: Context): Boolean {
 @Composable
 fun ProvideMessagesTheme(
     themeMode: ThemeModePref,
-    glassStyle: GlassStyle,
     liquidGlassTint: Float,
     reduceMotionPref: Boolean,
     statusTintColor: Color? = null,
@@ -282,14 +282,72 @@ fun ProvideMessagesTheme(
         } else {
             base.barBackdrop.copy(alpha = backdropAlpha)
         },
-        glassStyle = glassStyle,
         liquidGlassTint = clampedTint,
         reducedMotion = reduced,
     )
 
-    CompositionLocalProvider(
-        LocalMessagesColors provides resolved,
-        LocalIndication provides IosIndication,
-        content = content,
+    val m3Scheme = if (useDark) {
+        darkColorScheme(
+            primary = resolved.accent,
+            onPrimary = resolved.onAccent,
+            primaryContainer = resolved.accentContainer,
+            background = resolved.background,
+            surface = resolved.cardBackground,
+            surfaceVariant = resolved.tertiaryBackground,
+            onBackground = resolved.label,
+            onSurface = resolved.label,
+            onSurfaceVariant = resolved.secondaryLabel,
+            error = resolved.destructive,
+            outline = resolved.separator,
+        )
+    } else {
+        lightColorScheme(
+            primary = resolved.accent,
+            onPrimary = resolved.onAccent,
+            primaryContainer = resolved.accentContainer,
+            background = resolved.background,
+            surface = resolved.cardBackground,
+            surfaceVariant = resolved.tertiaryBackground,
+            onBackground = resolved.label,
+            onSurface = resolved.label,
+            onSurfaceVariant = resolved.secondaryLabel,
+            error = resolved.destructive,
+            outline = resolved.separator,
+        )
+    }
+
+    val glassColors = GlassColors(
+        isDark = useDark,
+        accent = resolved.accent,
+        content = resolved.label,
+        secondaryContent = resolved.secondaryLabel,
+        container = resolved.glassSurface,
+        prominentContainer = resolved.glassElevated,
+        subtleStroke = resolved.glassBorder,
+        groupedBackground = resolved.groupedBackground,
+        elevatedBackground = resolved.cardBackground,
+        separator = resolved.separator,
+        tertiaryContent = resolved.tertiaryLabel,
+        destructive = resolved.destructive,
     )
+
+    val appearance = GlassAppearance(
+        liquidGlassEnabled = true,
+        reduceTransparency = false,
+        adaptiveColorScheme = false,
+        glassDiffusion = clampedTint,
+    )
+
+    GlasmioTheme(
+        useDark,
+        m3Scheme,
+        colors = glassColors,
+        appearance = appearance,
+    ) {
+        CompositionLocalProvider(
+            LocalMessagesColors provides resolved,
+            LocalIndication provides IosIndication,
+            content = content,
+        )
+    }
 }

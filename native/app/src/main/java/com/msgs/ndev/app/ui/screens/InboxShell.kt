@@ -97,7 +97,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.msgs.ndev.app.data.AppSettings
 import com.msgs.ndev.app.data.BarLayout
-import com.msgs.ndev.app.data.GlassStyle
 import com.msgs.ndev.app.data.InboxSection
 import com.msgs.ndev.app.data.InboxSnapshot
 import com.msgs.ndev.app.data.LandscapeLayout
@@ -107,18 +106,18 @@ import com.msgs.ndev.app.data.ThreadItem
 import com.msgs.ndev.app.data.TransactionItem
 import com.msgs.ndev.app.ui.glass.AvatarView
 import com.msgs.ndev.app.ui.glass.GlassIconButton
+import com.msgs.ndev.app.ui.glass.GlasmioBackdrop
 import com.msgs.ndev.app.ui.glass.LiquidGlassMenu
 import com.msgs.ndev.app.ui.glass.LiquidTabBar
 import com.msgs.ndev.app.ui.glass.MenuAction
 import com.msgs.ndev.app.ui.glass.TabSpec
+import com.msgs.ndev.app.ui.glass.glasmioSource
 import com.msgs.ndev.app.ui.glass.liquidPress
+import com.msgs.ndev.app.ui.glass.rememberGlasmioBackdrop
 import com.msgs.ndev.app.ui.glass.safariGlassSurface
 import com.msgs.ndev.app.ui.glass.topBlur
 import com.msgs.ndev.app.ui.theme.MessagesTheme
 import com.msgs.ndev.app.ui.theme.MessagesType
-import dev.liquiddroid.portable.RuneBackdrop
-import dev.liquiddroid.portable.rememberRuneBackdrop
-import dev.liquiddroid.portable.runeSource
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -131,6 +130,8 @@ fun InboxShell(
     settings: AppSettings,
     snapshot: InboxSnapshot,
     repository: MessagesRepository,
+    isDefaultSms: Boolean = true,
+    onRequestDefaultSms: () -> Unit = {},
     onOpenThread: (ThreadItem) -> Unit,
     onOpenCompose: () -> Unit,
     onOpenSettings: () -> Unit,
@@ -139,7 +140,7 @@ fun InboxShell(
     val context = LocalContext.current
     val colors = MessagesTheme.colors
     val scope = rememberCoroutineScope()
-    val backdrop = rememberRuneBackdrop()
+    val backdrop = rememberGlasmioBackdrop()
     val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
 
     var section by remember { mutableStateOf(InboxSection.CHATS) }
@@ -241,7 +242,8 @@ fun InboxShell(
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .runeSource(backdrop)
+                        .glasmioSource(backdrop)
+                        .background(colors.background)
                         .topBlur(if (effectiveTopBar) 118.dp else 64.dp, colors.barBackdrop, colors.separator, soft = !effectiveTopBar),
                 ) {
                     PullToRefreshBox(
@@ -292,6 +294,56 @@ fun InboxShell(
                                             color = colors.secondaryLabel,
                                             style = MessagesType.subheadline,
                                         )
+                                    }
+                                }
+
+                                if (!isDefaultSms) {
+                                    item(key = "default_sms_banner") {
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(horizontal = 16.dp)
+                                                .padding(bottom = 12.dp)
+                                                .clip(RoundedCornerShape(16.dp))
+                                                .background(colors.accentContainer)
+                                                .border(0.75.dp, colors.accent.copy(alpha = 0.35f), RoundedCornerShape(16.dp))
+                                                .clickable { onRequestDefaultSms() }
+                                                .padding(horizontal = 14.dp, vertical = 12.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                        ) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(34.dp)
+                                                    .clip(CircleShape)
+                                                    .background(colors.accent),
+                                                contentAlignment = Alignment.Center,
+                                            ) {
+                                                Icon(
+                                                    Icons.Rounded.AutoAwesome,
+                                                    contentDescription = null,
+                                                    tint = colors.onAccent,
+                                                    modifier = Modifier.size(18.dp),
+                                                )
+                                            }
+                                            Column(modifier = Modifier.weight(1f)) {
+                                                Text(
+                                                    text = "Set as default SMS app",
+                                                    color = colors.label,
+                                                    style = MessagesType.headline,
+                                                )
+                                                Text(
+                                                    text = "Tap to send, receive, and manage texts here.",
+                                                    color = colors.secondaryLabel,
+                                                    style = MessagesType.footnote,
+                                                )
+                                            }
+                                            Text(
+                                                text = "Set",
+                                                color = colors.accent,
+                                                style = MessagesType.callout.copy(fontWeight = FontWeight.SemiBold),
+                                            )
+                                        }
                                     }
                                 }
 
@@ -519,14 +571,6 @@ fun InboxShell(
                         MenuAction("Spam", Icons.Rounded.Report, trailing = "${snapshot.spam.size}") {
                             section = InboxSection.SPAM
                         },
-                        MenuAction(
-                            label = "Glass: ${settings.glassStyle.label}",
-                            icon = Icons.Rounded.AutoAwesome,
-                            onClick = {
-                                val next = GlassStyle.entries[(settings.glassStyle.ordinal + 1) % GlassStyle.entries.size]
-                                onUpdateSettings { it.copy(glassStyle = next) }
-                            },
-                        ),
                         MenuAction("Settings", Icons.Rounded.Settings, onClick = onOpenSettings),
                     ),
                 )
@@ -578,7 +622,7 @@ fun InboxShell(
 private fun FloatingToolbarCluster(
     tabs: List<TabSpec>,
     selectedIdx: Int,
-    backdrop: RuneBackdrop,
+    backdrop: GlasmioBackdrop,
     shrunk: Boolean,
     compact: Boolean,
     onSelectTab: (Int) -> Unit,

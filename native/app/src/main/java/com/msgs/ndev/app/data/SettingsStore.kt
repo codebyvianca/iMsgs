@@ -24,8 +24,6 @@ class SettingsStore(private val context: Context) {
             onboardingDone = prefs.getBoolean("onboarding_done", false),
             themeMode = ThemeModePref.entries.firstOrNull { it.name == prefs.getString("theme_mode", null) }
                 ?: ThemeModePref.SYSTEM,
-            glassStyle = GlassStyle.entries.firstOrNull { it.name == prefs.getString("glass_style", null) }
-                ?: GlassStyle.LIQUID,
             liquidGlassTint = prefs.getFloat("liquid_glass_tint", 0.44f).coerceIn(0f, 1f),
             barLayout = BarLayout.entries.firstOrNull { it.name == prefs.getString("bar_layout", null) }
                 ?: BarLayout.BOTTOM,
@@ -48,7 +46,6 @@ class SettingsStore(private val context: Context) {
         prefs.edit()
             .putBoolean("onboarding_done", next.onboardingDone)
             .putString("theme_mode", next.themeMode.name)
-            .putString("glass_style", next.glassStyle.name)
             .putFloat("liquid_glass_tint", next.liquidGlassTint)
             .putString("bar_layout", next.barLayout.name)
             .putString("landscape_layout", next.landscapeLayout.name)

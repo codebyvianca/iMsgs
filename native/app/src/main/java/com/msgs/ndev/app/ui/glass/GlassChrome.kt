@@ -33,10 +33,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.msgs.ndev.app.data.GlassStyle
 import com.msgs.ndev.app.ui.theme.MessagesColors
-import dev.liquiddroid.portable.RuneBackdrop
-import dev.liquiddroid.portable.runeGlass
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.sign
@@ -75,7 +72,7 @@ fun Modifier.glassRim(shape: Shape, dark: Boolean): Modifier = drawWithCache {
 
 @Composable
 fun Modifier.safariGlassSurface(
-    backdrop: RuneBackdrop,
+    backdrop: GlasmioBackdrop,
     shape: Shape,
     colors: MessagesColors,
     elevated: Boolean = false,
@@ -83,46 +80,22 @@ fun Modifier.safariGlassSurface(
     cornerRadiusDp: Float = 24f,
 ): Modifier {
     val tint = if (elevated) colors.glassElevated else colors.glassSurface
-    val shadowAlpha = if (colors.isDark) 0.45f else 0.14f
-    val withShadow = glassShadow(shape, shadowBlur, shadowAlpha)
-
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
-        return withShadow
+        return glassShadow(shape, shadowBlur, if (colors.isDark) 0.45f else 0.14f)
             .clip(shape)
             .background(tint.copy(alpha = tint.alpha.coerceAtLeast(0.92f)))
             .glassRim(shape, colors.isDark)
     }
-
-    return when (colors.glassStyle) {
-        GlassStyle.GLASMIO -> withShadow
-            .clip(shape)
-            .glasmioChrome(backdrop, shape, tint, colors.background)
-            .glassRim(shape, colors.isDark)
-
-        GlassStyle.FROSTED -> withShadow
-            .runeGlass(
-                backdrop = backdrop,
-                shape = shape,
-                tint = tint,
-                fallback = colors.cardBackground,
-                blur = 22.dp,
-                lens = false,
-                shine = 0f,
-            )
-            .glassRim(shape, colors.isDark)
-
-        GlassStyle.LIQUID -> withShadow
-            .runeGlass(
-                backdrop = backdrop,
-                shape = shape,
-                tint = tint,
-                fallback = colors.cardBackground,
-                blur = 18.dp,
-                lens = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU,
-                shine = 1f,
-            )
-            .glassRim(shape, colors.isDark)
-    }
+    return glasmioChrome(
+        backdrop = backdrop,
+        shape = shape,
+        tint = tint,
+        fill = colors.background,
+        tintStrength = colors.liquidGlassTint,
+        elevated = elevated,
+        shadowBlur = shadowBlur,
+        isDark = colors.isDark,
+    ).glassRim(shape, colors.isDark)
 }
 
 @Composable

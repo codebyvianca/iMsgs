@@ -94,19 +94,18 @@ import com.msgs.ndev.app.BuildConfig
 import com.msgs.ndev.app.data.AppIconChoice
 import com.msgs.ndev.app.data.AppSettings
 import com.msgs.ndev.app.data.BarLayout
-import com.msgs.ndev.app.data.GlassStyle
 import com.msgs.ndev.app.data.LandscapeLayout
 import com.msgs.ndev.app.data.MessagesRepository
 import com.msgs.ndev.app.data.ThemeModePref
 import com.msgs.ndev.app.ui.glass.AvatarView
 import com.msgs.ndev.app.ui.glass.GlassIconButton
 import com.msgs.ndev.app.ui.glass.IosToggleSwitch
+import com.msgs.ndev.app.ui.glass.glasmioSource
 import com.msgs.ndev.app.ui.glass.glassShadow
+import com.msgs.ndev.app.ui.glass.rememberGlasmioBackdrop
 import com.msgs.ndev.app.ui.glass.topBlur
 import com.msgs.ndev.app.ui.theme.MessagesTheme
 import com.msgs.ndev.app.ui.theme.MessagesType
-import dev.liquiddroid.portable.rememberRuneBackdrop
-import dev.liquiddroid.portable.runeSource
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -126,7 +125,7 @@ fun SettingsScreen(
     val lifecycleOwner = LocalLifecycleOwner.current
     val colors = MessagesTheme.colors
     val scope = rememberCoroutineScope()
-    val backdrop = rememberRuneBackdrop()
+    val backdrop = rememberGlasmioBackdrop()
 
     var isDefault by remember { mutableStateOf(repository.isDefaultSmsApp()) }
     var canBlock by remember { mutableStateOf(false) }
@@ -195,7 +194,8 @@ fun SettingsScreen(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .runeSource(backdrop)
+                .glasmioSource(backdrop)
+                .background(colors.groupedBackground)
                 .topBlur(headerClearance + 8.dp, colors.barBackdrop, colors.separator, soft = true),
             contentAlignment = Alignment.TopCenter,
         ) {
@@ -269,16 +269,6 @@ fun SettingsScreen(
 
                 item {
                     SettingsGroup("GLASS & LOOK") {
-                        SegmentRow(
-                            icon = Icons.Rounded.AutoAwesome,
-                            title = "Glass style",
-                            subtitle = settings.glassStyle.subtitle,
-                            options = GlassStyle.entries,
-                            selected = settings.glassStyle,
-                            label = { it.label },
-                            onSelect = { style -> onUpdate { it.copy(glassStyle = style) } },
-                        )
-                        HairlineDivider()
                         Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,

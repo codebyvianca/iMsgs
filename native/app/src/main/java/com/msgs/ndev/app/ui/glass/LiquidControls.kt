@@ -1,7 +1,6 @@
 package com.msgs.ndev.app.ui.glass
 
 import android.graphics.Bitmap
-import android.os.Build
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -11,11 +10,11 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -37,14 +36,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
@@ -56,12 +51,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Popup
-import androidx.compose.ui.window.PopupProperties
+import androidx.compose.ui.zIndex
 import com.msgs.ndev.app.data.MessagesRepository
 import com.msgs.ndev.app.ui.theme.MessagesTheme
 import com.msgs.ndev.app.ui.theme.MessagesType
-import dev.liquiddroid.portable.RuneBackdrop
 
 data class TabSpec(
     val label: String,
@@ -118,7 +111,7 @@ fun AvatarView(
 fun GlassIconButton(
     icon: ImageVector,
     contentDescription: String,
-    backdrop: RuneBackdrop,
+    backdrop: GlasmioBackdrop,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     size: Dp = 44.dp,
@@ -150,14 +143,13 @@ fun GlassIconButton(
 fun LiquidTabBar(
     tabs: List<TabSpec>,
     selectedIndex: Int,
-    backdrop: RuneBackdrop,
+    backdrop: GlasmioBackdrop,
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
     vertical: Boolean = false,
     compact: Boolean = false,
 ) {
     val colors = MessagesTheme.colors
-    val lensSource = rememberLensSource()
     val slotMain = if (vertical) 52.dp else if (compact) 52.dp else 58.dp
     val cross = if (vertical) 56.dp else if (compact) 48.dp else 56.dp
     val shape = RoundedCornerShape(999.dp)
@@ -195,7 +187,6 @@ fun LiquidTabBar(
                     height = if (vertical) slotMain else cross - lensInset * 2,
                 )
                 .clip(CircleShape)
-                .lensGlass(lensSource, up = { if (colors.reducedMotion) 0f else 0.72f }, base = colors.background)
                 .background(lensFill)
                 .border(0.75.dp, lensBorder, CircleShape),
         )
@@ -254,16 +245,14 @@ fun LiquidTabBar(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(vertical = lensInset)
-                    .lensSource(lensSource),
+                    .padding(vertical = lensInset),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) { content() }
         } else {
             Row(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(horizontal = lensInset)
-                    .lensSource(lensSource),
+                    .padding(horizontal = lensInset),
                 verticalAlignment = Alignment.CenterVertically,
             ) { content() }
         }
@@ -277,8 +266,6 @@ fun IosToggleSwitch(
     modifier: Modifier = Modifier,
 ) {
     val colors = MessagesTheme.colors
-    val knobLayer = rememberGraphicsLayer()
-    val shader = remember { if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) glassShader() else null }
     val trackColor by animateColorAsState(
         targetValue = if (checked) colors.green else colors.tertiaryBackground,
         animationSpec = tween(180),
@@ -303,19 +290,7 @@ fun IosToggleSwitch(
             modifier = Modifier
                 .size(width = trackWidth, height = trackHeight)
                 .clip(RoundedCornerShape(999.dp))
-                .background(trackColor)
-                .drawBehind {
-                    knobLens(
-                        layer = knobLayer,
-                        shader = shader,
-                        topLeft = Offset(thumbOffset.toPx(), 2.dp.toPx()),
-                        knob = Size(knobSize.toPx(), knobSize.toPx()),
-                        lift = if (colors.reducedMotion) 0f else 0.35f,
-                        base = trackColor,
-                    ) {
-                        drawRect(trackColor)
-                    }
-                },
+                .background(trackColor),
         ) {
             Box(
                 modifier = Modifier
@@ -341,7 +316,7 @@ data class MenuAction(
 fun LiquidGlassMenu(
     expanded: Boolean,
     onDismiss: () -> Unit,
-    backdrop: RuneBackdrop,
+    backdrop: GlasmioBackdrop,
     actions: List<MenuAction>,
     anchorOrigin: TransformOrigin = TransformOrigin(0.5f, 1f),
     alignment: Alignment = Alignment.BottomCenter,
@@ -361,13 +336,26 @@ fun LiquidGlassMenu(
         label = "menu_alpha",
     )
     val shape = RoundedCornerShape(22.dp)
-    Popup(
-        alignment = alignment,
-        onDismissRequest = onDismiss,
-        properties = PopupProperties(focusable = true),
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .zIndex(50f)
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onDismiss,
+            )
+            .padding(
+                start = 16.dp,
+                end = 16.dp,
+                top = if (alignment == Alignment.TopEnd || alignment == Alignment.TopStart) 96.dp else 16.dp,
+                bottom = if (alignment == Alignment.BottomCenter || alignment == Alignment.BottomEnd) 96.dp else 16.dp,
+            ),
     ) {
         Column(
             modifier = Modifier
+                .align(alignment)
                 .width(248.dp)
                 .graphicsLayer {
                     scaleX = scale
@@ -375,10 +363,12 @@ fun LiquidGlassMenu(
                     this.alpha = alpha
                     transformOrigin = anchorOrigin
                 }
-                .glassShadow(shape, blur = 26.dp, alpha = if (colors.isDark) 0.48f else 0.16f, drop = 10.dp)
-                .clip(shape)
-                .background(colors.cardBackground.copy(alpha = 0.96f))
-                .glassRim(shape, colors.isDark)
+                .safariGlassSurface(backdrop, shape, colors, elevated = true, shadowBlur = 24.dp)
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = {},
+                )
                 .padding(vertical = 6.dp),
         ) {
             actions.forEachIndexed { idx, action ->

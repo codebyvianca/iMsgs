@@ -53,15 +53,14 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.msgs.ndev.app.data.AppSettings
-import com.msgs.ndev.app.data.GlassStyle
 import com.msgs.ndev.app.data.MessagesRepository
 import com.msgs.ndev.app.ui.glass.AvatarView
+import com.msgs.ndev.app.ui.glass.glasmioSource
 import com.msgs.ndev.app.ui.glass.liquidPress
+import com.msgs.ndev.app.ui.glass.rememberGlasmioBackdrop
 import com.msgs.ndev.app.ui.glass.safariGlassSurface
 import com.msgs.ndev.app.ui.theme.MessagesTheme
 import com.msgs.ndev.app.ui.theme.MessagesType
-import dev.liquiddroid.portable.rememberRuneBackdrop
-import dev.liquiddroid.portable.runeSource
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -78,8 +77,8 @@ fun OnboardingScreens(
     val context = LocalContext.current
     val colors = MessagesTheme.colors
     val scope = rememberCoroutineScope()
-    val pager = rememberPagerState(pageCount = { 4 })
-    val backdrop = rememberRuneBackdrop()
+    val pager = rememberPagerState(pageCount = { 3 })
+    val backdrop = rememberGlasmioBackdrop()
     var nameDraft by remember(settings.profileName) { mutableStateOf(settings.profileName) }
     val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) {
@@ -104,7 +103,8 @@ fun OnboardingScreens(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .runeSource(backdrop)
+                .glasmioSource(backdrop)
+                .background(colors.background)
                 .padding(horizontal = 24.dp, vertical = 20.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
@@ -114,7 +114,7 @@ fun OnboardingScreens(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    repeat(4) { idx ->
+                    repeat(3) { idx ->
                         Box(
                             modifier = Modifier
                                 .height(6.dp)
@@ -124,7 +124,7 @@ fun OnboardingScreens(
                         )
                     }
                 }
-                if (pager.currentPage < 3) {
+                if (pager.currentPage < 2) {
                     Text(
                         text = "Skip",
                         color = colors.secondaryLabel,
@@ -132,7 +132,7 @@ fun OnboardingScreens(
                         modifier = Modifier
                             .clip(CircleShape)
                             .clickable {
-                                scope.launch { pager.animateScrollToPage(3) }
+                                scope.launch { pager.animateScrollToPage(2) }
                             }
                             .padding(horizontal = 12.dp, vertical = 8.dp),
                     )
@@ -147,15 +147,10 @@ fun OnboardingScreens(
                     0 -> WelcomeHeroPage(
                         icon = Icons.Rounded.ChatBubble,
                         title = "Welcome to Messages",
-                        body = "Private SMS & MMS in native Kotlin with Liquid Glass, responsive layouts, and calm Apple-grade motion.",
+                        body = "Private SMS & MMS in native Kotlin with Glasmio Liquid Glass, responsive layouts, and calm Apple-grade motion.",
                     )
 
-                    1 -> WelcomeGlassChoicePage(
-                        selected = settings.glassStyle,
-                        onSelect = { style -> onUpdateSettings { it.copy(glassStyle = style) } },
-                    )
-
-                    2 -> WelcomeProfilePage(
+                    1 -> WelcomeProfilePage(
                         name = nameDraft,
                         photoUri = settings.profilePhotoUri,
                         repository = repository,
@@ -180,8 +175,8 @@ fun OnboardingScreens(
             Spacer(Modifier.height(16.dp))
 
             val primaryLabel = when (pager.currentPage) {
-                3 -> "Continue & grant access"
-                2 -> "Next"
+                2 -> "Continue & grant access"
+                1 -> "Next"
                 else -> "Continue"
             }
             Box(
@@ -192,7 +187,7 @@ fun OnboardingScreens(
                     .clip(RoundedCornerShape(16.dp))
                     .background(colors.accent)
                     .clickable {
-                        if (pager.currentPage < 3) {
+                        if (pager.currentPage < 2) {
                             scope.launch { pager.animateScrollToPage(pager.currentPage + 1) }
                         } else {
                             onRequestPermissions()
@@ -203,7 +198,7 @@ fun OnboardingScreens(
             ) {
                 Text(primaryLabel, color = colors.onAccent, style = MessagesType.headline)
             }
-            if (pager.currentPage == 3) {
+            if (pager.currentPage == 2) {
                 Spacer(Modifier.height(8.dp))
                 Box(
                     modifier = Modifier
@@ -258,66 +253,7 @@ private fun WelcomeHeroPage(icon: ImageVector, title: String, body: String) {
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             FeatureLine(Icons.Rounded.Lock, "100% on-device", "OTP extraction, bank alerts, and scam warnings stay local.")
-            FeatureLine(Icons.Rounded.AutoAwesome, "Liquid Glass UI", "Three real Android glass styles with landscape sidebar layouts.")
-        }
-    }
-}
-
-@Composable
-private fun WelcomeGlassChoicePage(selected: GlassStyle, onSelect: (GlassStyle) -> Unit) {
-    val colors = MessagesTheme.colors
-    Column(
-        modifier = Modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Text("Choose your glass", color = colors.label, style = MessagesType.title1, textAlign = TextAlign.Center)
-        Spacer(Modifier.height(8.dp))
-        Text(
-            "Switch any time in Settings along with Clear-to-Tinted opacity.",
-            color = colors.secondaryLabel,
-            style = MessagesType.body,
-            textAlign = TextAlign.Center,
-        )
-        Spacer(Modifier.height(24.dp))
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-            GlassStyle.entries.forEach { style ->
-                val isSelected = style == selected
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(18.dp))
-                        .background(if (isSelected) colors.accentContainer else colors.cardBackground)
-                        .border(
-                            width = if (isSelected) 1.5.dp else 0.5.dp,
-                            color = if (isSelected) colors.accent else colors.separator,
-                            shape = RoundedCornerShape(18.dp),
-                        )
-                        .clickable { onSelect(style) }
-                        .padding(16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(40.dp)
-                            .clip(CircleShape)
-                            .background(if (isSelected) colors.accent else colors.tertiaryBackground),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            Icons.Rounded.AutoAwesome,
-                            contentDescription = null,
-                            tint = if (isSelected) colors.onAccent else colors.secondaryLabel,
-                            modifier = Modifier.size(20.dp),
-                        )
-                    }
-                    Spacer(Modifier.width(14.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(style.label, color = colors.label, style = MessagesType.headline)
-                        Text(style.subtitle, color = colors.secondaryLabel, style = MessagesType.footnote)
-                    }
-                }
-            }
+            FeatureLine(Icons.Rounded.AutoAwesome, "Glasmio Liquid Glass", "Live vibrancy, refraction, and specular highlights in Sage + Cream.")
         }
     }
 }
