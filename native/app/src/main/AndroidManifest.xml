@@ -149,6 +149,7 @@
 
         <receiver android:name=".CopyOtpReceiver" android:exported="false" />
         <receiver android:name=".QuickReplyReceiver" android:exported="false" />
+        <receiver android:name=".MarkReadReceiver" android:exported="false" />
 
         <receiver android:name=".SmsStatusReceiver" android:exported="false">
             <intent-filter>

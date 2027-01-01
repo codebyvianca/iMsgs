@@ -182,6 +182,17 @@ class SmsReceiver : BroadcastReceiver() {
             replyPendingIntent
         ).addRemoteInput(remoteInput).build()
 
+        val markReadIntent = Intent(context, MarkReadReceiver::class.java).apply {
+            putExtra(EXTRA_SENDER, sender)
+            putExtra(EXTRA_THREAD_ID, notificationId)
+        }
+        val markReadPendingIntent = PendingIntent.getBroadcast(
+            context,
+            notificationId + 3,
+            markReadIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+
         val builder = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.sym_action_chat)
             .setContentTitle(title)
@@ -191,6 +202,7 @@ class SmsReceiver : BroadcastReceiver() {
             .setAutoCancel(true)
             .setContentIntent(openPendingIntent)
             .addAction(replyAction)
+            .addAction(0, "Mark read", markReadPendingIntent)
             .setGroup(GROUP_KEY_SMS) // ← all SMS share ONE group so they collapse together
 
         // ── OTP Copy action ───────────────────────────────────────────────────
