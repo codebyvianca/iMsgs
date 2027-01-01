@@ -20,7 +20,7 @@ Captured on Android 17 (CPH2745). Names, phone numbers, sender IDs, and message 
   </tr>
   <tr>
     <td align="center"><img src="screenshots/real_conversation_light.png" width="230" alt="Conversation view (redacted)"><br><sub>Conversation</sub></td>
-    <td align="center"><img src="screenshots/real_settings_light.png" width="230" alt="Settings in light mode"><br><sub>Settings · Light</sub></td>
+    <td align="center"><img src="screenshots/real_money_light.png" width="230" alt="Money tab summary card (redacted)"><br><sub>Money · Day/Week/Month</sub></td>
     <td align="center"><img src="screenshots/real_settings_dark.png" width="230" alt="Settings in dark mode"><br><sub>Settings · Dark</sub></td>
   </tr>
 </table>
@@ -40,7 +40,7 @@ Captured on Android 17 (CPH2745). Names, phone numbers, sender IDs, and message 
 - Default SMS app flow with a Glasmio prompt until granted, a persistent banner when dismissed for the session, and live `ON_RESUME` refresh.
 - **3-second Undo Send** above the composer. Restores text and attachments on Undo; preserves unsent text as a draft if you leave the thread.
 - MMS photos (up to 3 via Android's system photo picker — no storage permission).
-- Per-thread drafts, optional delivery reports, search across names/numbers/bodies, copy number, and share message.
+- Per-thread drafts, optional delivery reports, **tap-to-retry failed messages**, **scheduled SMS** (15m / 1h / tomorrow 9 AM via `AlarmManager`), search across names/numbers/bodies, copy number, and share message.
 
 **On-Device Intelligence**
 - **Money** — Day / Week / Month totals (Received, Spent, Net) with Indian lakh/crore INR grouping. Parser ignores promotional senders (`-P`), offer prefixes, `"OTP sent"`, and `Avl Bal:` lines.
@@ -58,24 +58,22 @@ Captured on Android 17 (CPH2745). Names, phone numbers, sender IDs, and message 
 - `180ms` debounced `ContentObserver` with `Mutex`-guarded sync.
 - Dynamic `onSizeChanged` composer clearance so new messages never sit behind multi-line drafts or Undo Send.
 - Memoized Money totals hoisted above `LazyColumn`.
-- `BubbleUtils` 5-minute grouping helper and `BackupHelper` local JSON export/import.
+- `BubbleUtils` 5-minute grouping helper and **Settings → Export / Import JSON backup** (`BackupHelper`).
 
 ---
 
 ## Architecture
 
-The native app lives in `native/`:
-
 ```text
-native/app/src/main/java/com/msgs/ndev/app/
+app/src/main/java/com/msgs/ndev/app/
 ├── data/          MessagesRepository, Parsers, SettingsStore, BackupHelper, Models
 ├── ui/glass/      GlasmioGlass (LayerBackdrop), GlassChrome, LiquidControls
 ├── ui/theme/      MessagesTheme (GlasmioTheme + Sage & Cream tokens)
 ├── ui/screens/    InboxShell, ConversationScreen, OnboardingScreens, SettingsScreen, BubbleUtils
-└── *Receiver.kt   SMS/MMS, QuickReply, CopyOtp, MarkRead, ActiveConversationManager
+└── *Receiver.kt   SMS/MMS, QuickReply, CopyOtp, MarkRead, ScheduledMessage, ActiveConversationManager
 ```
 
-Tests live in `native/app/src/test/java/com/msgs/ndev/app/` (parser rules, Indian INR grouping, active-conversation matching, WCAG contrast, icon alias ordering).
+Tests live in `app/src/test/java/com/msgs/ndev/app/` (parser rules, Indian INR grouping, active-conversation matching, bubble grouping, JSON backup round-trip, WCAG contrast, icon alias ordering).
 
 ---
 
@@ -85,7 +83,7 @@ Requires **JDK 21** and **Android SDK (API 37.1)**.
 
 ```bash
 git clone https://github.com/workbydivyanshu/iMsgs.git
-cd iMsgs/native
+cd iMsgs
 
 # Unit tests + debug APK
 ./gradlew :app:testDebugUnitTest :app:assembleDebug

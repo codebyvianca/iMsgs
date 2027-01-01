@@ -399,6 +399,58 @@ class MessagesRepository(
         sync()
     }
 
+    suspend fun deleteMessage(messageId: String) = withContext(Dispatchers.IO) {
+        if (DefaultSmsApp.isDefault(context) && messageId.isNotBlank()) {
+            runCatching {
+                context.contentResolver.delete(
+                    Telephony.Sms.CONTENT_URI,
+                    "${Telephony.Sms._ID} = ?",
+                    arrayOf(messageId),
+                )
+            }
+        }
+        sync()
+    }
+
+    fun exportAllMessagesJson(): String {
+        val all = _snapshot.value.messagesByAddress.values.flatten().sortedBy { it.timestampMs }
+        return BackupHelper.exportMessages(all)
+    }
+
+    suspend fun importBackupJson(rawJson: String): Pair<Int, Int>? = withContext(Dispatchers.IO) {
+        val payload = BackupHelper.parseBackup(rawJson) ?: return@withContext null
+        if (!DefaultSmsApp.isDefault(context)) {
+            return@withContext 0 to payload.messages.size
+        }
+        val existingKeys = _snapshot.value.messagesByAddress.values
+            .flatten()
+            .map { Triple(Parsers.normalizeAddress(it.address), it.timestampMs, it.body) }
+            .toHashSet()
+        var imported = 0
+        var skipped = 0
+        for (msg in payload.messages) {
+            val key = Triple(Parsers.normalizeAddress(msg.address), msg.timestampMs, msg.body)
+            if (!existingKeys.add(key)) {
+                skipped++
+                continue
+            }
+            val values = ContentValues().apply {
+                put(Telephony.Sms.ADDRESS, msg.address)
+                put(Telephony.Sms.BODY, msg.body)
+                put(Telephony.Sms.DATE, msg.timestampMs)
+                put(Telephony.Sms.READ, if (msg.isRead) 1 else 0)
+                put(
+                    Telephony.Sms.TYPE,
+                    if (msg.isMe) Telephony.Sms.MESSAGE_TYPE_SENT else Telephony.Sms.MESSAGE_TYPE_INBOX,
+                )
+            }
+            val uri = runCatching { context.contentResolver.insert(Telephony.Sms.CONTENT_URI, values) }.getOrNull()
+            if (uri != null) imported++ else skipped++
+        }
+        if (imported > 0) sync()
+        imported to skipped
+    }
+
     fun isDefaultSmsApp(): Boolean = DefaultSmsApp.isDefault(context)
 
     fun requestDefaultSmsIntent(): Intent? {

@@ -51,10 +51,13 @@ import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.NotificationsOff
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Report
+import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.WarningAmber
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -72,6 +75,7 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.msgs.ndev.app.ScheduledMessageReceiver
 import com.msgs.ndev.app.data.MessageItem
 import com.msgs.ndev.app.data.MessagesRepository
 import com.msgs.ndev.app.data.Parsers
@@ -123,6 +127,7 @@ fun ConversationScreen(
     var draft by remember(thread.normalizedAddress) { mutableStateOf(thread.prefs.draft) }
     var attachments by remember { mutableStateOf<List<Uri>>(emptyList()) }
     var showMenu by remember { mutableStateOf(false) }
+    var showScheduleDialog by remember { mutableStateOf(false) }
     var selectedMessage by remember { mutableStateOf<MessageItem?>(null) }
     var isBlocked by remember(thread.address) { mutableStateOf(false) }
     var pendingSendText by remember { mutableStateOf<String?>(null) }
@@ -190,8 +195,8 @@ fun ConversationScreen(
                 itemsIndexed(messages, key = { _, m -> m.id }) { idx, msg ->
                     val newer = messages.getOrNull(idx - 1)
                     val older = messages.getOrNull(idx + 1)
-                    val isLastInGroup = newer == null || newer.isMe != msg.isMe
-                    val isFirstInGroup = older == null || older.isMe != msg.isMe
+                    val isLastInGroup = !BubbleUtils.canGroup(msg, newer)
+                    val isFirstInGroup = !BubbleUtils.canGroup(older, msg)
                     val scam = !msg.isMe && Parsers.isSuspicious(msg.body, msg.address, thread.isKnownContact)
 
                     MessageRow(
@@ -201,6 +206,14 @@ fun ConversationScreen(
                         showDelivered = msg.delivered && msg.id == lastSentId,
                         scamWarning = scam,
                         onLongPress = { selectedMessage = msg },
+                        onRetry = if (msg.failed) {
+                            {
+                                scope.launch {
+                                    repository.deleteMessage(msg.id)
+                                    dispatchSend(msg.body, emptyList())
+                                }
+                            }
+                        } else null,
                     )
                     val showDate = older == null || !sameDay(msg.timestampMs, older.timestampMs)
                     if (showDate) {
@@ -293,6 +306,17 @@ fun ConversationScreen(
                                         repository.blockNumber(thread.address)
                                         onBack()
                                     }
+                                }
+                            },
+                        ),
+                        MenuAction(
+                            label = "Schedule draft",
+                            icon = Icons.Rounded.Schedule,
+                            onClick = {
+                                if (draft.isBlank()) {
+                                    Toast.makeText(context, "Type a message first to schedule it", Toast.LENGTH_SHORT).show()
+                                } else {
+                                    showScheduleDialog = true
                                 }
                             },
                         ),
@@ -476,6 +500,61 @@ fun ConversationScreen(
             )
         }
     }
+    if (showScheduleDialog) {
+        val textToSchedule = draft.trim()
+        AlertDialog(
+            onDismissRequest = { showScheduleDialog = false },
+            containerColor = colors.cardBackground,
+            titleContentColor = colors.label,
+            textContentColor = colors.secondaryLabel,
+            title = { Text("Schedule message", style = MessagesType.headline) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        "\"$textToSchedule\"",
+                        style = MessagesType.footnote,
+                        color = colors.secondaryLabel,
+                    )
+                    val presets = remember {
+                        val cal = java.util.Calendar.getInstance().apply {
+                            add(java.util.Calendar.DAY_OF_YEAR, 1)
+                            set(java.util.Calendar.HOUR_OF_DAY, 9)
+                            set(java.util.Calendar.MINUTE, 0)
+                            set(java.util.Calendar.SECOND, 0)
+                        }
+                        listOf(
+                            "In 15 minutes" to (System.currentTimeMillis() + 15 * 60_000L),
+                            "In 1 hour" to (System.currentTimeMillis() + 60 * 60_000L),
+                            "Tomorrow 9:00 AM" to cal.timeInMillis,
+                        )
+                    }
+                    presets.forEach { (label, triggerMs) ->
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(colors.tertiaryBackground)
+                                .clickable {
+                                    ScheduledMessageReceiver.schedule(context, thread.address, textToSchedule, triggerMs)
+                                    draft = ""
+                                    repository.saveDraft(thread.address, "")
+                                    showScheduleDialog = false
+                                    Toast.makeText(context, "Scheduled ($label)", Toast.LENGTH_SHORT).show()
+                                }
+                                .padding(horizontal = 14.dp, vertical = 12.dp),
+                        ) {
+                            Text(label, color = colors.label, style = MessagesType.callout)
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showScheduleDialog = false }) {
+                    Text("Cancel", color = colors.accent)
+                }
+            },
+        )
+    }
 }
 
 @Composable
@@ -486,6 +565,7 @@ private fun MessageRow(
     showDelivered: Boolean,
     scamWarning: Boolean,
     onLongPress: () -> Unit,
+    onRetry: (() -> Unit)? = null,
 ) {
     val colors = MessagesTheme.colors
     val big = 20.dp
@@ -519,7 +599,10 @@ private fun MessageRow(
                     .then(
                         if (!msg.isMe && !msg.failed) Modifier.border(0.5.dp, colors.separator, shape) else Modifier,
                     )
-                    .combinedClickable(onClick = {}, onLongClick = onLongPress)
+                    .combinedClickable(
+                        onClick = { onRetry?.invoke() },
+                        onLongClick = onLongPress,
+                    )
                     .padding(horizontal = 14.dp, vertical = 9.dp),
             ) {
                 Text(msg.body, color = bubbleFg, style = MessagesType.body)
@@ -552,7 +635,7 @@ private fun MessageRow(
                     modifier = Modifier.size(13.dp),
                 )
                 Text(
-                    if (msg.failed) "Not sent" else "Delivered",
+                    if (msg.failed) "Not sent · Tap to retry" else "Delivered",
                     color = if (msg.failed) colors.destructive else colors.secondaryLabel,
                     style = MessagesType.caption,
                 )

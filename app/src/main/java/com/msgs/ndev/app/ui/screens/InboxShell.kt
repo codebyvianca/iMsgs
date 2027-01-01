@@ -1176,34 +1176,41 @@ private fun MoneySummaryCard(
 
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
+            val amountStyle = MessagesType.tabularAmount.copy(fontSize = 14.5.sp, lineHeight = 18.sp)
             Column(modifier = Modifier.weight(1f)) {
-                Text("Received", color = colors.secondaryLabel, style = MessagesType.caption)
+                Text("Received", color = colors.secondaryLabel, style = MessagesType.caption, maxLines = 1)
                 Text(
                     text = "+${Parsers.formatInr(received)}",
                     color = colors.green,
-                    style = MessagesType.tabularAmount,
+                    style = amountStyle,
                     maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
             Column(modifier = Modifier.weight(1f)) {
-                Text("Spent", color = colors.secondaryLabel, style = MessagesType.caption)
+                Text("Spent", color = colors.secondaryLabel, style = MessagesType.caption, maxLines = 1)
                 Text(
-                    text = "-${Parsers.formatInr(spent)}",
+                    text = "−${Parsers.formatInr(spent)}",
                     color = colors.destructive,
-                    style = MessagesType.tabularAmount,
+                    style = amountStyle,
                     maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
             Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.End) {
-                Text("Net", color = colors.secondaryLabel, style = MessagesType.caption)
-                val prefix = if (net >= 0) "+" else "-"
+                Text("Net", color = colors.secondaryLabel, style = MessagesType.caption, maxLines = 1)
+                val prefix = if (net >= 0) "+" else "−"
                 Text(
                     text = "$prefix${Parsers.formatInr(kotlin.math.abs(net))}",
                     color = colors.label,
-                    style = MessagesType.tabularAmount,
+                    style = amountStyle,
                     maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }

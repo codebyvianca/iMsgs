@@ -51,6 +51,7 @@ import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.DoneAll
+import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.PhoneAndroid
@@ -59,6 +60,7 @@ import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.ScreenRotation
 import androidx.compose.material.icons.rounded.SlowMotionVideo
 import androidx.compose.material.icons.rounded.Sms
+import androidx.compose.material.icons.rounded.Upload
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -139,6 +141,58 @@ fun SettingsScreen(
     val roleLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
         isDefault = repository.isDefaultSmsApp()
         scope.launch { canBlock = repository.canBlock() }
+    }
+
+    val exportBackupLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json"),
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val ok = withContext(Dispatchers.IO) {
+                    runCatching {
+                        val json = repository.exportAllMessagesJson()
+                        context.contentResolver.openOutputStream(uri)?.use { it.write(json.toByteArray()) } != null
+                    }.getOrDefault(false)
+                }
+                Toast.makeText(
+                    context,
+                    if (ok) "Backup exported" else "Couldn't export backup",
+                    Toast.LENGTH_SHORT,
+                ).show()
+            }
+        }
+    }
+
+    val importBackupLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val raw = withContext(Dispatchers.IO) {
+                    runCatching {
+                        context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                    }.getOrNull()
+                }
+                if (raw == null) {
+                    Toast.makeText(context, "Couldn't read backup file", Toast.LENGTH_SHORT).show()
+                    return@launch
+                }
+                val result = repository.importBackupJson(raw)
+                when {
+                    result == null -> Toast.makeText(context, "Invalid backup file", Toast.LENGTH_SHORT).show()
+                    !repository.isDefaultSmsApp() -> Toast.makeText(
+                        context,
+                        "Set iMsgs as default SMS app to restore (${result.second} found)",
+                        Toast.LENGTH_LONG,
+                    ).show()
+                    else -> Toast.makeText(
+                        context,
+                        "Imported ${result.first}, skipped ${result.second}",
+                        Toast.LENGTH_LONG,
+                    ).show()
+                }
+            }
+        }
     }
 
     val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
@@ -463,8 +517,26 @@ fun SettingsScreen(
                 }
 
                 item {
+                    SettingsGroup("DATA & BACKUP") {
+                        ActionRow(
+                            icon = Icons.Rounded.Upload,
+                            title = "Export backup (JSON)",
+                            subtitle = "Save messages locally to a file",
+                            onClick = { exportBackupLauncher.launch("imsgs-backup.json") },
+                        )
+                        HairlineDivider()
+                        ActionRow(
+                            icon = Icons.Rounded.Download,
+                            title = "Import backup (JSON)",
+                            subtitle = "Restore missing SMS (skips duplicates)",
+                            onClick = { importBackupLauncher.launch(arrayOf("application/json", "text/*")) },
+                        )
+                    }
+                }
+
+                item {
                     Text(
-                        "Messages ${BuildConfig.VERSION_NAME} · Kotlin + Compose\nGlass optics & motion adapted from safari-for-android, LiquidDroid (Apache 2.0), Glasmio (Apache 2.0), and Google Sans Flex (OFL 1.1).",
+                        "iMsgs ${BuildConfig.VERSION_NAME} · Kotlin + Compose\nGlasmio Liquid Glass (Apache 2.0) and Google Sans Flex (OFL 1.1).",
                         color = colors.secondaryLabel,
                         style = MessagesType.caption,
                         modifier = Modifier.padding(horizontal = 8.dp),
