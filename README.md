@@ -1,21 +1,31 @@
-# Messages
+# iMsgs
 
-![Messages: private SMS, sorted on your phone](screenshots/banner.png)
+![iMsgs: private SMS with Liquid Glass on Android](screenshots/banner.png)
 
-[![Dart](https://img.shields.io/badge/Dart-%230175C2.svg?style=for-the-badge&logo=dart&logoColor=white)](https://dart.dev)
-[![Flutter](https://img.shields.io/badge/Flutter-%2302569B.svg?style=for-the-badge&logo=Flutter&logoColor=white)](https://flutter.dev)
-[![Isar Database](https://img.shields.io/badge/Database-Isar-blue?style=for-the-badge)](https://isar.dev)
-[![State Management](https://img.shields.io/badge/State-BLoC-29B6F6?style=for-the-badge)](https://bloclibrary.dev)
+[![Kotlin](https://img.shields.io/badge/Kotlin-2.4-7F52FF?style=for-the-badge&logo=kotlin&logoColor=white)](https://kotlinlang.org)
+[![Jetpack Compose](https://img.shields.io/badge/Jetpack_Compose-Android_17-4285F4?style=for-the-badge&logo=jetpackcompose&logoColor=white)](https://developer.android.com/compose)
+[![Glasmio](https://img.shields.io/badge/Glass-Glasmio-4B6850?style=for-the-badge)](https://github.com/NEORUAA/Glasmio)
+[![Privacy](https://img.shields.io/badge/Privacy-100%25_On--Device-3E6B47?style=for-the-badge)](PRIVACY.md)
 
-A fast, private SMS and MMS app for Android, built with Flutter in a Material 3 Expressive design.
-Messages sorts your inbox on-device, surfaces one-time codes and bank transactions, and never
-sends your messages anywhere.
+**iMsgs** is a fast, private, Apple-inspired SMS & MMS app for Android built in native **Kotlin + Jetpack Compose** with real **Glasmio Liquid Glass** optics in a calm **Sage + Cream** light & dark palette.
 
-**[Download the latest APK](https://github.com/Najeer-k11/Messages-FlutterApp/releases)** ·
+Everything runs **100% on-device** — OTP extraction, bank/UPI Money summaries, scam detection, and local backups never leave your phone (`android:allowBackup="false"`).
+
+**[Fork & Source (`workbydivyanshu/Messages-FlutterApp`)](https://github.com/workbydivyanshu/Messages-FlutterApp)** ·
 [Privacy policy](PRIVACY.md)
 
-> **Status:** in active development. SMS is complete; MMS (photo) sending and receiving is new
-> and still being tested across carriers.
+---
+
+## Highlights (Native Android — `native/`)
+
+- **Glasmio Liquid Glass Chrome** — Real `LayerBackdrop` frosted blur, refraction, `Highlight.Default` specular rims, inner shadows, and dynamic **Clear ↔ Tinted** control across the floating dock, top pills, conversation header/composer, and in-window menus (zero cross-window ghost bleed).
+- **Sage + Cream Light & Dark Mode** — Carefully tuned WCAG-compliant palette with custom typography and `tabular-nums` alignment.
+- **Undo Send (3s)** — Cancelable `"Sending in 3s…"` pill right above the composer that restores both text and attachments on Undo and preserves drafts if you navigate away.
+- **Smart Money Tab** — Segmented **Day / Week / Month** summary card with **Received**, **Spent**, **Net**, and exact Indian lakh/crore INR formatting (`₹1,25,000.50`). Hardened parser filters out promotional senders, offer prefixes, `"OTP sent"`, and balance lines.
+- **Smart Codes & Safety** — Active OTP extraction with one-tap copy, phishing/scam warnings, and system block-list integration.
+- **Production Notifications** — Inline **Quick Reply**, one-tap **Copy OTP**, async **Mark Read** (`goAsync()`), and **active-conversation suppression** so you never get pinged for the thread you're reading.
+- **Quik-Inspired Performance** — `180ms` debounced `ContentObserver`, `Mutex`-guarded SMS sync, dynamic `onSizeChanged` floating composer clearance, `BubbleUtils` grouping, and `BackupHelper` local JSON export/import.
+- **Every-Launch Default SMS Prompt** — Prompts with a Glasmio modal until granted, with a persistent banner when declined for the session and live `ON_RESUME` refresh.
 
 ---
 
